@@ -24,11 +24,14 @@ private:
     };
     static void workerEntry(void *context);
     void worker();
+    bool configureDac(uint32_t rate);
     void playCommand(const Command &command);
     bool writeSamples(const uint8_t *samples, size_t count);
     bool interrupted() const;
 
     dac_continuous_handle_t channel = nullptr;
+    uint32_t configuredRate = 0;
+    bool sdReady = false;
     QueueHandle_t commands = nullptr;
     std::atomic<uint8_t> level{8};
     std::atomic<bool> active{false};

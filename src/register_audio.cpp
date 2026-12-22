@@ -2,6 +2,8 @@
 #include "audio_tracks.h"
 #include "board.h"
 #include <cstring>
+#include <SD.h>
+#include <SPI.h>
 
 extern const uint8_t tracksStart[] asm("_binary_audio_tracks_bin_start");
 extern const uint8_t tracksEnd[] asm("_binary_audio_tracks_bin_end");
@@ -9,7 +11,51 @@ extern const uint8_t tracksEnd[] asm("_binary_audio_tracks_bin_end");
 namespace {
 constexpr size_t SamplesPerBuffer = 512;
 constexpr size_t DmaBuffers = 8;
-constexpr uint32_t DrainTimeMs = DmaBuffers * SamplesPerBuffer * 1000 / AudioSampleRate + 20;
+constexpr uint32_t SdSampleRate = 32000;
+constexpr char ArchivePath[] = "/caja32.pcm";
+SPIClass sdSpi(HSPI);
+
+struct SdTrack {
+    uint16_t number, reserved;
+    uint32_t offset, samples;
+};
+static_assert(sizeof(SdTrack) == 12);
+SdTrack sdTracks[sizeof(AudioTracks) / sizeof(AudioTracks[0])];
+
+bool openAudioCard() {
+    pinMode(Board::SdCs, OUTPUT);
+    digitalWrite(Board::SdCs, HIGH);
+    sdSpi.begin(Board::SdClock, Board::SdMiso, Board::SdMosi, Board::SdCs);
+    if (!SD.begin(Board::SdCs, sdSpi, 20000000)) return false;
+    File file = SD.open(ArchivePath, FILE_READ);
+    char magic[8];
+    uint32_t rate = 0, count = 0;
+    if (!file || file.read(reinterpret_cast<uint8_t *>(magic), sizeof(magic)) != sizeof(magic) ||
+        memcmp(magic, "CAJA32P1", 8) != 0 ||
+        file.read(reinterpret_cast<uint8_t *>(&rate), sizeof(rate)) != sizeof(rate) ||
+        file.read(reinterpret_cast<uint8_t *>(&count), sizeof(count)) != sizeof(count) ||
+        rate != SdSampleRate || count != sizeof(sdTracks) / sizeof(sdTracks[0]) ||
+        file.read(reinterpret_cast<uint8_t *>(sdTracks), sizeof(sdTracks)) != sizeof(sdTracks)) {
+        return false;
+    }
+    uint64_t end = 16 + sizeof(sdTracks);
+    for (size_t i = 0; i < count; ++i) {
+        const auto &track = sdTracks[i];
+        if (track.number != AudioTracks[i].number || track.reserved || !track.samples ||
+            track.offset != end) return false;
+        end += track.samples;
+        if (end > file.size()) return false;
+    }
+    return end == file.size();
+}
+
+const SdTrack *findSdTrack(uint16_t number) {
+    for (const auto &track : sdTracks) {
+        if (track.number == number) return &track;
+    }
+    return nullptr;
+}
+
 
 const AudioTrack *findTrack(uint16_t number) {
     for (const auto &track : AudioTracks) {
@@ -49,15 +95,18 @@ private:
 };
 }
 
-bool RegisterAudio::begin() {
-    pinMode(Board::AudioEnable, OUTPUT);
-    digitalWrite(Board::AudioEnable, HIGH);
+bool RegisterAudio::configureDac(uint32_t rate) {
+    if (channel && configuredRate == rate) return true;
+    if (channel) {
+        if (dac_continuous_del_channels(channel) != ESP_OK) return false;
+        channel = nullptr;
+    }
     dac_continuous_config_t config = {};
-    config.chan_mask = DAC_CHANNEL_MASK_CH1; // GPIO26
+    config.chan_mask = DAC_CHANNEL_MASK_CH1;
     config.desc_num = DmaBuffers;
-    config.buf_size = SamplesPerBuffer * 2; // The ESP32 DAC uses 16-bit DMA slots.
-    config.freq_hz = AudioSampleRate;
-    config.clk_src = DAC_DIGI_CLK_SRC_APLL;
+    config.buf_size = SamplesPerBuffer * 2;
+    config.freq_hz = rate;
+    config.clk_src = rate >= 20000 ? DAC_DIGI_CLK_SRC_DEFAULT : DAC_DIGI_CLK_SRC_APLL;
     config.chan_mode = DAC_CHANNEL_MODE_SIMUL;
     esp_err_t result = dac_continuous_new_channels(&config, &channel);
     if (result != ESP_OK) {
@@ -65,6 +114,16 @@ bool RegisterAudio::begin() {
         channel = nullptr;
         return false;
     }
+    configuredRate = rate;
+    return true;
+}
+
+bool RegisterAudio::begin() {
+    pinMode(Board::AudioEnable, OUTPUT);
+    digitalWrite(Board::AudioEnable, HIGH);
+    sdReady = openAudioCard();
+    Serial.println(sdReady ? "Audio microSD: PCM 32000 Hz listo" : "Audio microSD: no disponible, usando memoria interna");
+    if (!configureDac(sdReady ? SdSampleRate : AudioSampleRate)) return false;
     commands = xQueueCreate(1, sizeof(Command));
     if (!commands || xTaskCreatePinnedToCore(workerEntry, "audio", 4096, this, 2, nullptr, 0) != pdPASS) {
         if (commands) vQueueDelete(commands);
@@ -145,14 +204,53 @@ bool RegisterAudio::writeSamples(const uint8_t *samples, size_t count) {
 }
 
 void RegisterAudio::playCommand(const Command &command) {
-    if (dac_continuous_enable(channel) != ESP_OK) return;
+    File archive;
+    if (sdReady) {
+        archive = SD.open(ArchivePath, FILE_READ);
+        if (!archive) sdReady = false;
+    }
+    bool useSD = sdReady;
+    uint32_t rate = useSD ? SdSampleRate : AudioSampleRate;
+    if (!configureDac(rate) || dac_continuous_enable(channel) != ESP_OK) return;
     uint8_t pcm[SamplesPerBuffer];
     memset(pcm, 128, sizeof(pcm));
     // Establish the DAC midpoint before enabling the amplifier, reducing start clicks.
     bool ok = writeSamples(pcm, sizeof(pcm));
     if (ok) digitalWrite(Board::AudioEnable, LOW);
     size_t used = 0;
+    auto appendSample = [&](int32_t sample) {
+        sample = sample * level.load() / 15;
+        pcm[used++] = static_cast<uint8_t>((sample + 32768) >> 8);
+        if (used == sizeof(pcm)) {
+            ok = writeSamples(pcm, used);
+            used = 0;
+        }
+    };
     for (size_t i = 0; ok && i < command.count; ++i) {
+        if (useSD) {
+            const SdTrack *track = findSdTrack(command.tracks[i]);
+            ok = track && archive.seek(track->offset);
+            if (ok) {
+                Serial.printf("Audio PCM32 pista=%u\n", track->number);
+                uint8_t data[512];
+                uint32_t remaining = track->samples;
+                while (remaining && ok && !interrupted()) {
+                    size_t count = min(remaining, static_cast<uint32_t>(sizeof(data)));
+                    if (archive.read(data, count) != count) {
+                        ok = false;
+                        break;
+                    }
+                    remaining -= count;
+                    for (size_t n = 0; n < count && ok; ++n)
+                        appendSample((static_cast<int>(data[n]) - 128) * 256);
+                }
+            }
+            if (!ok && !interrupted()) {
+                Serial.println("Audio microSD: error de lectura, usando memoria interna");
+                sdReady = false;
+            }
+            continue;
+        }
         const AudioTrack *track = findTrack(command.tracks[i]);
         if (!track || !track->samples || track->length != 2 + track->samples / 2 ||
             track->offset + track->length > static_cast<size_t>(tracksEnd - tracksStart)) {
@@ -163,12 +261,7 @@ void RegisterAudio::playCommand(const Command &command) {
         Serial.printf("Audio pista=%u\n", track->number);
         Decoder decoder(tracksStart + track->offset);
         for (uint32_t n = 0; n < track->samples && ok; ++n) {
-            int32_t sample = static_cast<int32_t>(decoder.next()) * level.load() / 15;
-            pcm[used++] = static_cast<uint8_t>((sample + 32768) >> 8);
-            if (used == sizeof(pcm)) {
-                ok = writeSamples(pcm, used);
-                used = 0;
-            }
+            appendSample(decoder.next());
         }
     }
     if (ok) {
@@ -177,8 +270,12 @@ void RegisterAudio::playCommand(const Command &command) {
     }
     if (ok) {
         uint32_t started = millis();
-        while (!interrupted() && millis() - started < DrainTimeMs) vTaskDelay(pdMS_TO_TICKS(5));
+        while (!interrupted() && millis() - started < DmaBuffers * SamplesPerBuffer * 1000 / rate + 20) vTaskDelay(pdMS_TO_TICKS(5));
     }
     digitalWrite(Board::AudioEnable, HIGH);
     dac_continuous_disable(channel);
+    if (useSD && !sdReady && !interrupted()) {
+        archive.close();
+        playCommand(command);
+    }
 }

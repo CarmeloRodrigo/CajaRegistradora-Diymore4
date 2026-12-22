@@ -8,6 +8,7 @@ constexpr int LcdReset = -1, LcdBacklight = 27;
 constexpr uint8_t LcdRotation = 3;
 constexpr bool LcdInverted = false;
 constexpr int TouchCs = 33, TouchIrq = 36;
+constexpr int SdClock = 18, SdMiso = 19, SdMosi = 23, SdCs = 5;
 constexpr int Sda = 32, Scl = 25;
 constexpr int AudioEnable = 4; // Active low. Internal DAC channel 2 is GPIO26.
 enum class Expander { Tca9554, Pcf8574, Mcp23008, Mcp23017 };

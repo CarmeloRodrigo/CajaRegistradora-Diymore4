@@ -65,6 +65,15 @@ P0–P7 son las E/S del expansor. Cada columna lleva una resistencia de 10 kΩ a
 
 El audio usa el amplificador integrado (GPIO4 habilitación activa baja, DAC GPIO26). Conecta el altavoz de 4 Ω y 3 W directamente al conector SPEAKER de dos pines, sin unir ninguna salida del altavoz a GND. El amplificador entrega como máximo aproximadamente 2 W a 4 Ω con 5 V de alimentación. La batería usa el conector BAT de 1,25 mm, 3,7 V nominal y 4,2 V de carga. Confirma la polaridad antes de conectar. El conector USB-C admite alimentación regulada de 5 V y carga la batería mediante el TP4054 de la placa.
 
+## Audio de alta calidad en microSD
+
+1. Usa una tarjeta microSD con sistema de archivos FAT32.
+2. Copia el archivo `audio/SD/caja32.pcm` a la ra�z de la tarjeta (8,5 MB).
+3. Apaga la diymore, introduce la tarjeta en su ranura y vuelve a encenderla.
+4. El monitor serie indica `Audio microSD: PCM 32000 Hz listo` si la tarjeta est� preparada. Si falta o no es v�lida, se usan las voces integradas.
+
+La tarjeta conserva las 240 pistas de espa�ol, catal�n e ingl�s. La ranura utiliza SPI independiente (SCK 18, MISO 19, MOSI 23, CS 5). Para regenerar el archivo de la tarjeta tras modificar los MP3, ejecuta `python tools/prepare_sd_audio.py`.
+
 ## Audio e ilustraciones
 
 Los MP3 originales están en `audio/MP3`. Las voces ES y EN se generan con `audio/generar.ps1` (Windows). La voz catalana usa Piper y el modelo `ca_ES-upc_ona-medium.onnx` con su archivo JSON en `.venv/voice-models`. El vocabulario de importes está en `audio/cobro.json`. Tras modificar las voces, ejecuta `python tools/prepare_audio.py` con `imageio-ffmpeg` instalado y recompila. Las ilustraciones están en `src/product_icons.cpp`; se regeneran con `python tools/generate_icons.py` y Pillow.
