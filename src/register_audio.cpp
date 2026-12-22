@@ -9,7 +9,8 @@ extern const uint8_t tracksStart[] asm("_binary_audio_tracks_bin_start");
 extern const uint8_t tracksEnd[] asm("_binary_audio_tracks_bin_end");
 
 namespace {
-constexpr size_t SamplesPerBuffer = 512;
+constexpr size_t SamplesPerBuffer = 1024;
+constexpr size_t SdReadSize = 4096;
 constexpr size_t DmaBuffers = 8;
 constexpr uint32_t SdSampleRate = 32000;
 constexpr char ArchivePath[] = "/caja32.pcm";
@@ -215,12 +216,13 @@ void RegisterAudio::playCommand(const Command &command) {
     uint8_t pcm[SamplesPerBuffer];
     memset(pcm, 128, sizeof(pcm));
     // Establish the DAC midpoint before enabling the amplifier, reducing start clicks.
-    bool ok = writeSamples(pcm, sizeof(pcm));
+    bool ok = writeSamples(pcm, sizeof(pcm)) && writeSamples(pcm, sizeof(pcm));
     if (ok) digitalWrite(Board::AudioEnable, LOW);
     size_t used = 0;
     auto appendSample = [&](int32_t sample) {
         sample = sample * level.load() / 15;
-        pcm[used++] = static_cast<uint8_t>((sample + 32768) >> 8);
+        if (abs(sample) <= 384) sample = 0;
+        pcm[used++] = static_cast<uint8_t>(constrain((sample + 32768 + 128) >> 8, 0, 255));
         if (used == sizeof(pcm)) {
             ok = writeSamples(pcm, used);
             used = 0;
@@ -232,17 +234,29 @@ void RegisterAudio::playCommand(const Command &command) {
             ok = track && archive.seek(track->offset);
             if (ok) {
                 Serial.printf("Audio PCM32 pista=%u\n", track->number);
-                uint8_t data[512];
+                static uint8_t data[SdReadSize];
                 uint32_t remaining = track->samples;
+                uint32_t position = 0;
+                uint32_t slowestRead = 0;
+                const uint32_t fadeSamples = rate / 100;
                 while (remaining && ok && !interrupted()) {
                     size_t count = min(remaining, static_cast<uint32_t>(sizeof(data)));
+                    uint32_t readStarted = micros();
                     if (archive.read(data, count) != count) {
                         ok = false;
                         break;
                     }
+                    slowestRead = max(slowestRead, micros() - readStarted);
                     remaining -= count;
-                    for (size_t n = 0; n < count && ok; ++n)
-                        appendSample((static_cast<int>(data[n]) - 128) * 256);
+                    for (size_t n = 0; n < count && ok; ++n, ++position) {
+                        int32_t sample = (static_cast<int>(data[n]) - 128) * 256;
+                        uint32_t fade = min(fadeSamples, min(position, track->samples - 1 - position));
+                        appendSample(sample * static_cast<int32_t>(fade) / static_cast<int32_t>(fadeSamples));
+                    }
+                }
+                if (slowestRead > 30000) Serial.printf("Audio microSD lectura maxima=%lu us\n", static_cast<unsigned long>(slowestRead));
+                if (ok && i + 1 < command.count) {
+                    for (uint32_t gap = 0; gap < rate / 25 && ok; ++gap) appendSample(0);
                 }
             }
             if (!ok && !interrupted()) {
@@ -267,6 +281,8 @@ void RegisterAudio::playCommand(const Command &command) {
     if (ok) {
         memset(pcm + used, 128, sizeof(pcm) - used);
         ok = writeSamples(pcm, sizeof(pcm));
+        memset(pcm, 128, sizeof(pcm));
+        if (ok) ok = writeSamples(pcm, sizeof(pcm));
     }
     if (ok) {
         uint32_t started = millis();

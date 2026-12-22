@@ -477,7 +477,7 @@ void handleRealKey(char key) {
 void runDemo(uint32_t now) {
     if (!demoActive || view != View::Sale ||
         static_cast<int32_t>(now - demoNext) < 0) return;
-    if (sale.paid && checkoutSpeaking && audio.isPlaying()) return;
+    if (audio.isPlaying()) return;
     // All fourteen products, a manual price, checkout and return to the welcome screen.
     constexpr char sequence[] = "FPLCFPLCFPLCFC4FTT";
     char key = sequence[demoStep];
