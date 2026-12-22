@@ -231,7 +231,31 @@ def pasta(i):
     i.line([(33,73),(61,73)],PAPER,3)
 
 
+def mascot(i):
+    # The friendly green grocery character, with a round body, leaf and little feet.
+    i.ellipse((18,70,42,88), "#406348")
+    i.ellipse((54,70,78,88), "#406348")
+    i.ellipse((7,39,26,57), "#82AA65")
+    i.ellipse((70,39,89,57), "#82AA65")
+    i.ellipse((16,21,80,81), "#628F50")
+    i.ellipse((19,20,77,75), "#98BD77")
+    i.ellipse((25,25,70,69), "#AACC85")
+    i.rect((46,9,52,24), "#75513D", 3)
+    i.polygon([(49,20),(55,7),(73,8),(67,19),(53,24)], "#49744A")
+    i.line([(53,19),(65,11)], "#7DA56B", 2)
+    for x in (29, 55):
+        i.ellipse((x,33,x+15,51), "#FFF9E6")
+        i.ellipse((x+5,37,x+13,48), "#294A36")
+        i.ellipse((x+7,38,x+10,41), "#FFFFFF")
+    for x in (27,65):
+        i.ellipse((x-5,52,x+5,59), "#EDB281")
+    i.arc((37,45,59,64),0,180,"#35583D",3)
+    i.ellipse((44,57,51,61),"#E29F80")
+    i.arc((21,23,71,68),190,285,"#CDE2AA",2)
+
+
 PRODUCTS = [
+    (0, "Mascota", mascot),
     (21, "Manzana", apple), (22, "Platano", banana), (23, "Fresa", strawberry),
     (24, "Pan", toast), (25, "Croissant", croissant), (26, "Galletas", cookie),
     (27, "Leche", milk), (28, "Queso", cheese), (29, "Yogur", yogurt),

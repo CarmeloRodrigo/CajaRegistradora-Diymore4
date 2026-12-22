@@ -8,7 +8,7 @@ enum class Text : uint8_t {
     Fruit, Bread, Dairy, Cereal, Total, Price, Paid, Hello, Thanks, ChooseItem, Items,
     FindMenu, NumbersMenu, PayMenu, FindPrompt, NumberPrompt, PayPrompt,
     Correct, Retry, Complete, FiveOfFive, Again, Menu,
-    Setup, Exit, Screen, Sleep, LanguageName, Count
+    Setup, Exit, Screen, Sleep, LanguageName, Controls, SwipeMenu, SwipeSale, Count
 };
 
 // ASCII display strings use the LCD's small built-in font consistently.
@@ -50,6 +50,9 @@ constexpr const char *Translations[][3] = {
     {"Pantalla", "Pantalla", "Screen"},
     {"Suspender", "Repos", "Sleep"},
     {"Idioma", "Idioma", "Language"},
+    {"Opciones", "Opcions", "Options"},
+    {"Desliza al menu", "Llisca al menu", "Swipe for menu"},
+    {"Desliza a caja", "Llisca a caixa", "Swipe to till"},
 };
 static_assert(sizeof(Translations) / sizeof(Translations[0]) == static_cast<size_t>(Text::Count),
               "Every interface text needs three translations");

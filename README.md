@@ -5,7 +5,7 @@ Versión independiente para **E32R40T / ESP32-32E de 4 pulgadas**, con LCD ST779
 ## Funciones
 
 - Caja registradora con precios enteros de hasta cinco cifras, productos animados y total de seis cifras.
-- Quince botones físicos o teclado táctil, modo DEMO, tres juegos y ajustes ocultos.
+- Quince botones físicos o teclado táctil, modo DEMO, tres juegos y ajustes ocultos. Desliza desde la caja hacia arriba o hacia la izquierda para abrir Opciones; desliza hacia abajo o hacia la derecha para regresar. También puedes tocar la indicación inferior.
 - Español, catalán e inglés. TOTAL anuncia el importe exacto y la compra terminada.
 - Audio desde la memoria interna, con 240 pistas IMA ADPCM a 16 kHz, con nivel de voz equilibrado y reproducción DAC en una tarea dedicada. No requiere microSD.
 - Apagado de la luz y suspensión ligera por inactividad, con reactivación mediante toque o tecla. La suspensión usa sondeo periódico; si se usa el monitor serie durante el reposo, puede ser necesario repetir la primera tecla.
@@ -24,7 +24,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install platformio imageio-ffmpeg pillow
 ```
 
-La versión de diymore utiliza `max_app_4MB.csv`, sin partición OTA, con espacio para el audio integrado. La interfaz se escala 1,5 veces manteniendo sus proporciones. Las ilustraciones se componen a resolución física de 144 × 144 píxeles, con sombras suaves y transferencia por franjas para limitar la RAM.
+La versión de diymore utiliza `max_app_4MB.csv`, sin partición OTA, con espacio para el audio integrado. La interfaz se escala 1,5 veces manteniendo sus proporciones. Las ilustraciones se componen a resolución física de 144 × 144 píxeles, con sombras suaves y transferencia por franjas para limitar la RAM. La mascota y los textos DejaVu Sans Bold con antialias se componen también a resolución nativa; la tipografía puede regenerarse con `python tools/generate_ui_fonts.py`.
 
 ## Conexiones de la diymore
 
@@ -61,7 +61,7 @@ La matriz utiliza el orden de cableado ya identificado en el teclado original:
 | F3 (P2/GPA2) | 7 | 8 | 9 | Panadería |
 | F4 (P3/GPA3) | 0 | Libre | TOTAL | Leche |
 
-P0–P7 son las E/S del expansor. Cada columna lleva una resistencia de 10 kΩ a 3,3 V. Cada uno de los quince pulsadores se conecta en serie con un diodo 1N4148, con la banda del cátodo hacia la fila. F4 C4 es la posición prevista de Leche; comprueba el contacto de esa tecla. El monitor serie registra cada pulsación como `TeclaFisica F1 C1 = 1`.
+P0–P7 son las E/S del expansor. Cada columna lleva una resistencia de 10 kΩ a 3,3 V. Cada uno de los quince pulsadores se conecta en serie con un diodo 1N4148, con la banda del cátodo hacia la fila. F4 C4 es la posición prevista de Leche; comprueba el contacto de esa tecla. El monitor serie admite `M` para alternar la caja y Opciones y registra cada pulsación como `TeclaFisica F1 C1 = 1`.
 
 El audio usa el amplificador integrado (GPIO4 habilitación activa baja, DAC GPIO26). Conecta el altavoz de 4 Ω y 3 W directamente al conector SPEAKER de dos pines, sin unir ninguna salida del altavoz a GND. El amplificador entrega como máximo aproximadamente 2 W a 4 Ω con 5 V de alimentación. La batería usa el conector BAT de 1,25 mm, 3,7 V nominal y 4,2 V de carga. Confirma la polaridad antes de conectar. El conector USB-C admite alimentación regulada de 5 V y carga la batería mediante el TP4054 de la placa.
 

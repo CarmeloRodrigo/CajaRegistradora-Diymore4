@@ -13,6 +13,7 @@
 #include "products.h"
 #include "product_icons.h"
 #include "language.h"
+#include "ui_fonts.h"
 
 Arduino_DataBus *bus = new Arduino_HWSPI(Board::LcdDc, Board::LcdCs,
                                         Board::LcdClock, Board::LcdMosi, Board::LcdMiso);
@@ -43,7 +44,7 @@ struct Sale {
     bool entering = false, paid = false;
 };
 
-enum class View { Sale, Volume, Keys, Games, Game, Setup };
+enum class View { Sale, Volume, Keys, Games, Game, Setup, Controls };
 enum class PowerMode { Awake, ScreenOff, Suspended };
 enum class GameKind { Find, Numbers, Pay };
 enum class GameFeedback { Ready, Correct, Retry, Complete };
@@ -78,6 +79,18 @@ uint8_t animation = 0, demoStep = 0;
 bool suppressWakeKey = false;
 uint8_t setupFirstCorner = 0, setupTouchCorner = 0;
 uint32_t setupCornerAt = 0;
+int touchStartX = 0, touchStartY = 0, touchLastX = 0, touchLastY = 0;
+uint32_t touchLastSeen = 0;
+bool touchConsumed = false;
+
+struct NativeLabel {
+    const UiFont *font;
+    int16_t x, baseline;
+    uint16_t color;
+    char value[48];
+};
+NativeLabel nativeLabels[48];
+uint8_t nativeLabelCount = 0;
 
 void play(uint16_t track) {
     if (checkoutSpeaking && audio.isPlaying()) return;
@@ -473,7 +486,32 @@ void runDemo(uint32_t now) {
     demoNext = now + (key == 'T' ? 3500 : 2100);
 }
 
+const UiFont &fontFor(uint8_t size) {
+    return UiFonts[size <= 6 ? max(1, int(size))-1 : 6];
+}
+
+const UiGlyph &glyphFor(const UiFont &font, unsigned char c) {
+    return font.glyphs[c >= 32 && c <= 126 ? c-32 : '?' - 32];
+}
+
+int nativeTextWidth(const char *text, uint8_t size) {
+    const UiFont &font = fontFor(size);
+    int width = 0;
+    for (; *text; ++text) width += glyphFor(font, *text).advance;
+    return width;
+}
+
 void label(int x, int y, const char *value, uint8_t size, uint16_t color) {
+    if (canvasReady && nativeLabelCount < sizeof(nativeLabels)/sizeof(nativeLabels[0])) {
+        NativeLabel &entry = nativeLabels[nativeLabelCount++];
+        entry.font = &fontFor(size);
+        entry.x = x * 3 / 2;
+        entry.baseline = y * 3 / 2 + entry.font->capHeight;
+        entry.color = color;
+        strncpy(entry.value, value, sizeof(entry.value)-1);
+        entry.value[sizeof(entry.value)-1] = '\0';
+        return;
+    }
     gfx->setTextSize(size);
     gfx->setTextColor(color);
     gfx->setCursor(x, y);
@@ -481,42 +519,65 @@ void label(int x, int y, const char *value, uint8_t size, uint16_t color) {
 }
 
 void centeredLabel(int x, int width, int y, const char *value, uint8_t size, uint16_t color) {
-    int textWidth = strlen(value) * 6 * size;
+    while (size > 1 && (canvasReady ? nativeTextWidth(value, size) * 2 / 3 : int(strlen(value))*6*size) > width-4) --size;
+    int textWidth = canvasReady ? (nativeTextWidth(value, size)*2+2)/3 : strlen(value)*6*size;
     label(x + (width - textWidth) / 2, y, value, size, color);
+}
+
+uint16_t mixColor(uint16_t bg, uint16_t fg, uint8_t alpha) {
+    if (alpha == 0) return bg;
+    if (alpha == 15) return fg;
+    int r = (((bg >> 11)&31)*(15-alpha)+((fg >> 11)&31)*alpha+7)/15;
+    int g = (((bg >> 5)&63)*(15-alpha)+((fg >> 5)&63)*alpha+7)/15;
+    int b = ((bg&31)*(15-alpha)+(fg&31)*alpha+7)/15;
+    return (r<<11)|(g<<5)|b;
+}
+
+void renderNativeTextRow(int y, uint16_t *target) {
+    for (uint8_t i=0; i<nativeLabelCount; ++i) {
+        const NativeLabel &entry = nativeLabels[i];
+        const UiFont &font = *entry.font;
+        int relativeY = y-entry.baseline;
+        if (relativeY < -font.ascent || relativeY >= font.descent) continue;
+        int pen = entry.x;
+        for (const char *c=entry.value; *c; ++c) {
+            const UiGlyph &glyph = glyphFor(font,*c);
+            int row = relativeY - glyph.yOffset;
+            if (row >= 0 && row < glyph.height) {
+                for (int col=0; col<glyph.width; ++col) {
+                    int x=pen+glyph.xOffset+col;
+                    if (x<0 || x>=PanelWidth) continue;
+                    uint32_t pixel = row*glyph.width+col;
+                    uint8_t alpha = (font.bitmap[glyph.offset+pixel/2] >> ((pixel%2)*4)) & 15;
+                    if (alpha) target[x]=mixColor(target[x],entry.color,alpha);
+                }
+            }
+            pen += glyph.advance;
+        }
+    }
 }
 
 void button(int x, int y, int width, int height, const char *value, uint8_t size,
             uint16_t background, uint16_t foreground) {
-    gfx->fillRoundRect(x, y, width, height, 7, background);
-    centeredLabel(x, width, y + (height - size * 8) / 2, value, size, foreground);
+    gfx->fillRoundRect(x+1, y+3, width-1, height-2, 9, mixColor(background, 0, 4));
+    gfx->fillRoundRect(x, y, width, height-3, 9, background);
+    gfx->drawRoundRect(x+1, y+1, width-2, height-5, 8, mixColor(background, White, 3));
+    while (size > 1 && (canvasReady ? nativeTextWidth(value, size)*2/3 : int(strlen(value))*6*size) > width-8) --size;
+    int textHeight = canvasReady ? (fontFor(size).capHeight*2+2)/3 : size*8;
+    centeredLabel(x, width, y + (height - 3 - textHeight) / 2, value, size, foreground);
 }
 
 void money(char *buffer, size_t size, uint32_t cents) {
     snprintf(buffer, size, "%lu", static_cast<unsigned long>(cents / 100));
 }
 
-void mascot(int x, int y, int offset) {
-    y += offset;
-    gfx->fillCircle(x, y, 35, Green);
-    gfx->fillCircle(x - 10, y - 5, 5, Forest);
-    gfx->fillCircle(x + 10, y - 5, 5, Forest);
-    gfx->fillCircle(x - 16, y + 7, 5, Orange);
-    gfx->fillCircle(x + 16, y + 7, 5, Orange);
-    gfx->drawLine(x - 6, y + 11, x, y + 14, Forest);
-    gfx->drawLine(x, y + 14, x + 6, y + 11, Forest);
-    gfx->fillTriangle(x, y - 30, x + 7, y - 48, x + 24, y - 34, Forest);
-}
-
-void drawProduct(const Product &p, int x, int y) {
-    const uint16_t *pixels = productIcon(p.track);
+void drawNativeIcon(const uint16_t *pixels, int x, int y) {
     if (!pixels) return;
     if (canvasReady) {
-        // Composite native 144-pixel artwork during the scaled display transfer.
         nativeIconPixels = pixels;
         nativeIconLeft = x * 3 / 2 - IconSize / 2;
         nativeIconTop = y * 3 / 2 - IconSize / 2;
     } else {
-        // Keep a usable logical-size icon if the canvas cannot be allocated.
         constexpr int LogicalIconSize = 96;
         uint16_t row[LogicalIconSize];
         for (int sy = 0; sy < LogicalIconSize; ++sy) {
@@ -527,6 +588,14 @@ void drawProduct(const Product &p, int x, int y) {
                                     row, LogicalIconSize, 1);
         }
     }
+}
+
+void mascot(int x, int y, int offset) {
+    drawNativeIcon(productIcon(0), x, y+offset);
+}
+
+void drawProduct(const Product &p, int x, int y) {
+    drawNativeIcon(productIcon(p.track), x, y);
 }
 
 
@@ -542,7 +611,7 @@ void drawTouchKeys() {
         if (i % 4 == 3) color = Colors[categoryOrder[i / 4]];
         if (TouchKeys[i] == 'T') color = Orange;
         uint8_t size = strlen(names[i]) == 1 ? 3 : 2;
-        button(4 + (i % 4) * 79, 37 + (i / 4) * 32, 76, 29,
+        button(4 + (i % 4) * 79, 37 + (i / 4) * 32, TouchKeys[i] == 'T' ? 155 : 76, 29,
                names[i], size, color, White);
     }
 }
@@ -550,10 +619,10 @@ void drawTouchKeys() {
 void drawAmount(uint32_t cents) {
     char value[12];
     money(value, sizeof(value), cents);
-    int scale = 185 / (strlen(value) * 6);
-    if (scale > 6) scale = 6;
-    int textWidth = strlen(value) * 6 * scale;
-    label(315 - textWidth, 64, value, scale, Forest);
+    uint8_t size = 9;
+    while (size > 1 && (canvasReady ? nativeTextWidth(value,size)*2/3 : int(strlen(value))*6*size) > 160) --size;
+    int textWidth = canvasReady ? (nativeTextWidth(value,size)*2+2)/3 : strlen(value)*6*size;
+    label(303-textWidth, 44, value, size, Forest);
 }
 
 constexpr int GameChoiceX = 129, GameChoiceY = 62;
@@ -680,60 +749,107 @@ void drawSetup() {
     }
 }
 
+constexpr uint16_t Card = 0xffde;
+
+void pageHint(bool menu) {
+    gfx->fillRoundRect(82, 153, 156, 16, 8, mixColor(Cream, Forest, 3));
+    centeredLabel(82,156,156,tr(menu ? Text::SwipeSale : Text::SwipeMenu),1,Forest);
+    int x = menu ? 96 : 224;
+    gfx->drawLine(x,161,x+(menu ? -4 : 4),157,Forest);
+    gfx->drawLine(x,161,x+(menu ? -4 : 4),165,Forest);
+}
+
+void controlIcon(uint8_t type, int x, int y) {
+    if (type == 0) {
+        if (demoActive) gfx->fillRoundRect(x-9,y-9,18,18,3,White);
+        else gfx->fillTriangle(x-7,y-12,x-7,y+12,x+11,y,White);
+    } else if (type == 1) {
+        for (int r=0;r<3;++r) for(int c=0;c<3;++c) gfx->fillRoundRect(x-11+c*8,y-11+r*8,6,6,2,White);
+    } else if (type == 2) {
+        gfx->fillRoundRect(x-15,y-8,30,17,7,White);
+        gfx->fillRect(x-9,y-4,3,10,Green);
+        gfx->fillRect(x-12,y-1,9,3,Green);
+        gfx->fillCircle(x+7,y-2,2,Green); gfx->fillCircle(x+10,y+3,2,Green);
+    } else {
+        gfx->fillRect(x-12,y-5,7,10,White);
+        gfx->fillTriangle(x-5,y-5,x+4,y-12,x+4,y+12,White);
+        gfx->fillTriangle(x-5,y-5,x-5,y+5,x+4,y+12,White);
+        gfx->drawLine(x+9,y-7,x+12,y-3,White);
+        gfx->drawLine(x+12,y-3,x+12,y+3,White);
+        gfx->drawLine(x+12,y+3,x+9,y+7,White);
+    }
+}
+
+void drawControls() {
+    label(12,6,tr(Text::Controls),3,Forest);
+    button(238,4,76,28,tr(Text::Sale),2,Forest,White);
+    const char *names[] = {demoActive ? tr(Text::Stop) : tr(Text::Demo), tr(Text::Keys), tr(Text::Games), tr(Text::Volume)};
+    const uint16_t accents[] = {Orange, Blue, Green, Forest};
+    for (uint8_t i=0;i<4;++i) {
+        int x=7+(i%2)*156, y=38+(i/2)*56;
+        gfx->fillRoundRect(x+2,y+3,149,50,10,mixColor(Cream,Forest,3));
+        gfx->fillRoundRect(x,y,149,49,10,White);
+        gfx->drawRoundRect(x,y,149,49,10,mixColor(White,accents[i],4));
+        gfx->fillCircle(x+25,y+24,18,accents[i]);
+        controlIcon(i,x+25,y+24);
+        centeredLabel(x+46,100,y+17,names[i],2,Forest);
+    }
+    pageHint(true);
+}
+
 void drawScreen() {
     nativeIconPixels = nullptr;
+    nativeLabelCount = 0;
     gfx->fillScreen(Cream);
     if (view == View::Setup) {
         drawSetup();
         return;
     }
-    button(4, 4, 76, 27, demoActive ? tr(Text::Stop) : tr(Text::Demo), 2,
-           demoActive ? Orange : Forest, White);
-    button(83, 4, 76, 27, view == View::Keys ? tr(Text::Back) : tr(Text::Keys), 2, Forest, White);
-    button(162, 4, 76, 27, (view == View::Game || view == View::Games) ? tr(Text::Sale) : tr(Text::Games), 2, Green, White);
-    button(241, 4, 76, 27, view == View::Volume ? tr(Text::Return) : tr(Text::VolumeShort), 2, Forest, White);
+    if (view == View::Controls) {
+        drawControls();
+        return;
+    }
+    if (view == View::Sale) {
+        gfx->fillRoundRect(136,11,178,139,14,mixColor(Cream,Forest,3));
+        gfx->fillRoundRect(133,7,178,139,14,Card);
+        gfx->drawRoundRect(133,7,178,139,14,mixColor(Card,Forest,3));
+        if (sale.product) {
+            drawProduct(*sale.product, 68, 69);
+            centeredLabel(0,132,123,productName(*sale.product),2,Colors[sale.product->category]);
+        } else {
+            mascot(68,69,0);
+            centeredLabel(0,132,123,sale.paid ? tr(Text::Thanks) : tr(Text::Hello),2,Forest);
+        }
+        label(146,17,tr(sale.paid ? Text::Paid : sale.entering ? Text::Price : Text::Total),2,Forest);
+        drawAmount(sale.entering ? sale.entry * 100u : sale.total);
+        label(146,102,"EUR",2,Forest);
+        if (sale.product && !sale.entering) {
+            char value[12], price[22];
+            money(value,sizeof(value),sale.lastPrice);
+            snprintf(price,sizeof(price),"+ %s EUR",value);
+            label(195,104,price,1,Colors[sale.product->category]);
+        }
+        char count[24];
+        snprintf(count,sizeof(count),"%u %s",sale.items,tr(Text::Items));
+        label(146,124,sale.entering ? tr(Text::ChooseItem) : count,2,Forest);
+        pageHint(false);
+        return;
+    }
 
+    button(4,4,86,28,tr(Text::Back),2,Forest,White);
+    Text title = view == View::Keys ? Text::Keys : view == View::Volume ? Text::Volume : Text::Games;
+    centeredLabel(93,220,8,tr(title),3,Forest);
     if (view == View::Volume) {
-        centeredLabel(0, 320, 43, tr(Text::Volume), 3, Forest);
-        button(25, 82, 72, 64, "-", 4, Forest, White);
-        button(223, 82, 72, 64, "+", 4, Forest, White);
+        button(25,82,72,64,"-",4,Forest,White);
+        button(223,82,72,64,"+",4,Forest,White);
         char value[8];
-        snprintf(value, sizeof(value), "%u", volume);
-        centeredLabel(100, 120, 94, value, 5, Forest);
+        snprintf(value,sizeof(value),"%u",volume);
+        centeredLabel(100,120,88,value,6,Forest);
         return;
     }
-    if (view == View::Keys) {
-        drawTouchKeys();
-        return;
-    }
-    if (view == View::Games) {
-        drawGamesMenu();
-        return;
-    }
-    if (view == View::Game) {
-        drawGame();
-        return;
-    }
-
-    if (sale.product) {
-        drawProduct(*sale.product, 65, 89);
-        centeredLabel(0, 128, 141, productName(*sale.product), 2, Colors[sale.product->category]);
-    } else {
-        mascot(65, 89, 0);
-        centeredLabel(0, 128, 141, sale.paid ? tr(Text::Thanks) : tr(Text::Hello), 2, Forest);
-    }
-    label(135, 40, tr(sale.paid ? Text::Paid : sale.entering ? Text::Price : Text::Total), 2, Forest);
-    drawAmount(sale.entering ? sale.entry * 100u : sale.total);
-    label(137, 116, "EUR", 2, Forest);
-    if (sale.product && !sale.entering) {
-        char value[12], price[22];
-        money(value, sizeof(value), sale.lastPrice);
-        snprintf(price, sizeof(price), "+ %s EUR", value);
-        label(184, 119, price, 1, Colors[sale.product->category]);
-    }
-    char count[20];
-    snprintf(count, sizeof(count), "%u %s", sale.items, tr(Text::Items));
-    label(135, 145, sale.entering ? tr(Text::ChooseItem) : count, 2, Forest);
+    if (view == View::Keys) drawTouchKeys();
+    else if (view == View::Games) drawGamesMenu();
+    else if (view == View::Game) drawGame();
 }
 
 // Preserve the original artwork proportions at 1.5x with a small RGB565
@@ -759,6 +875,7 @@ void flushScaled(int firstRow, int rowCount) {
                            (right-left) * sizeof(uint16_t));
                 }
             }
+            renderNativeTextRow(y+r,target);
         }
         display->draw16bitRGBBitmap(0, ViewportTop+y, scaled, PanelWidth, rows);
     }
@@ -795,21 +912,21 @@ void animate(uint32_t now) {
     if (!sale.paid) {
         if (sale.entering) return;
         // Clear and redraw only in RAM, so the LCD never shows an empty icon.
-        gfx->fillRect(16, 35, 102, 105, Cream);
+        gfx->fillRect(6, 12, 125, 108, Cream);
         constexpr int offsets[] = {0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1};
         int offset = offsets[animation % (sizeof(offsets) / sizeof(offsets[0]))];
         nativeIconPixels = nullptr;
-        if (sale.product) drawProduct(*sale.product, 65, 89 + offset);
-        else mascot(65, 89, offset);
+        if (sale.product) drawProduct(*sale.product, 68, 69 + offset);
+        else mascot(68, 69, offset);
     } else {
-        const int xs[] = {13, 114, 18, 110};
-        const int ys[] = {46, 61, 126, 128};
+        const int xs[] = {9, 124, 9, 124};
+        const int ys[] = {25, 30, 106, 112};
         for (uint8_t i = 0; i < 4; ++i) {
             gfx->fillCircle(xs[i], ys[i], 4, Colors[(i + animation) % 4]);
         }
     }
     ++animation;
-    flushScaled(35, 105);
+    flushScaled(12, 110);
 }
 
 bool readTouch(int &x, int &y) {
@@ -843,7 +960,7 @@ void toggleVolume() {
 bool setupGesture(int x, int y, bool newTap) {
     // Inside Setup, the bottom-right corner belongs to the language selector.
     // Reserving it here would swallow some language-button presses.
-    if (view == View::Setup) return false;
+    if (view != View::Sale && view != View::Controls) return false;
     uint8_t corner = 0;
     if (y >= ScreenHeight - 30) {
         if (x < 38) corner = 1;
@@ -919,57 +1036,91 @@ void handleGameTouch(int x, int y) {
     }
 }
 
+void openControls() {
+    view = View::Controls;
+    dirty = true;
+}
+
+void openSale() {
+    view = View::Sale;
+    if (demoActive) demoNext = millis() + 700;
+    dirty = true;
+}
+
+void backFromView() {
+    if (view == View::Volume) toggleVolume();
+    else if (view == View::Game) showGames();
+    else openControls();
+}
+
+void handleTap(int x, int y) {
+    if (setupGesture(x,y,true)) return;
+    if (view == View::Setup) {
+        handleSetupTouch(x,y);
+    } else if (view == View::Sale) {
+        if (y >= 151 && x >= 70 && x < 250) openControls();
+        else if (!demoActive && sale.paid) { resetSale(); dirty = true; }
+        else if (!demoActive && sale.entering && x >= 135) {
+            sale.entry = 0; sale.entering = false; dirty = true;
+        }
+    } else if (view == View::Controls) {
+        if ((x >= 238 && y < 35) || (y >= 151 && x >= 70 && x < 250)) { openSale(); return; }
+        if (y >= 38 && y < 143) {
+            int row = (y-38)/56;
+            int col = x >= 160 ? 1 : 0;
+            int option = row*2+col;
+            if (option == 0) toggleDemo();
+            else if (option == 1) toggleKeys();
+            else if (option == 2) toggleGames();
+            else if (option == 3) toggleVolume();
+        }
+    } else if (y < 35 && x < 94) {
+        backFromView();
+    } else if (view == View::Volume && y >= 82 && y <= 146) {
+        if (x < 100) adjustSetting(2,-1);
+        if (x > 220) adjustSetting(2,1);
+    } else if (view == View::Games || view == View::Game) {
+        handleGameTouch(x,y);
+    } else if (view == View::Keys && x >= 4 && x < 320 && y >= 37 && y < 165) {
+        int row = (y-37)/32, col = (x-4)/79;
+        if (row == 3 && col == 2) col = 1;
+        if (col < 4 && row < 4 && TouchKeys[row*4+col] != ' ') handleRealKey(TouchKeys[row*4+col]);
+    }
+}
+
+bool handleSwipe(int dx, int dy) {
+    if (view == View::Sale && (dx < -45 || dy < -36)) { openControls(); return true; }
+    if (view == View::Controls && (dx > 45 || dy > 36)) { openSale(); return true; }
+    return false;
+}
+
 void pollTouch() {
     int x, y;
-    bool touched = readTouch(x, y);
-    if (!touched) {
-        touchHeld = false;
-        setupTouchCorner = 0;
-        return;
-    }
-    bool newTap = !touchHeld;
-    if (newTap) {
-        Serial.printf("Tactil x=%d y=%d vista=%u\n", x, y, static_cast<unsigned>(view));
-    }
-    if (recordActivity()) {
-        // A corner used to wake the display may also start the gesture.
-        setupGesture(x, y, true);
-        touchHeld = true;
-        return;
-    }
-    if (setupGesture(x, y, newTap)) {
-        touchHeld = true;
-        return;
-    }
-    if (newTap) {
-        if (view == View::Setup) {
-            handleSetupTouch(x, y);
-        } else if (y < 35) {
-            if (x < 80) toggleDemo();
-            else if (x >= 83 && x < 159) toggleKeys();
-            else if (x >= 162 && x < 238) toggleGames();
-            else if (x >= 241) toggleVolume();
-        } else if (view == View::Volume && y >= 82 && y <= 146) {
-            if (x < 100) adjustSetting(2, -1);
-            if (x > 220) adjustSetting(2, 1);
-        } else if (view == View::Games || view == View::Game) {
-            handleGameTouch(x, y);
-        } else if (view == View::Keys && x >= 4 && x < 320 && y >= 37 && y < 165) {
-            int row = (y - 37) / 32;
-            int col = (x - 4) / 79;
-            if (col < 4 && row < 4 && TouchKeys[row * 4 + col] != ' ') {
-                handleRealKey(TouchKeys[row * 4 + col]);
-            }
-        } else if (view == View::Sale && !demoActive && sale.paid) {
-            resetSale();
-            dirty = true;
-        } else if (view == View::Sale && !demoActive && sale.entering && x >= 135) {
-            sale.entry = 0;
-            sale.entering = false;
-            dirty = true;
+    uint32_t now = millis();
+    if (readTouch(x,y)) {
+        touchLastSeen = now;
+        if (!touchHeld) {
+            touchHeld = true;
+            touchStartX = touchLastX = x;
+            touchStartY = touchLastY = y;
+            touchConsumed = recordActivity();
+            if (touchConsumed) setupGesture(x,y,true);
+        } else {
+            recordActivity();
+            touchLastX = x;
+            touchLastY = y;
+            if (!touchConsumed) touchConsumed = handleSwipe(x-touchStartX,y-touchStartY);
         }
+        return;
     }
-    touchHeld = true;
+    // Brief contact losses on a resistive screen are not separate taps.
+    if (!touchHeld || now-touchLastSeen < 65) return;
+    touchHeld = false;
+    if (!touchConsumed && abs(touchLastX-touchStartX) < 33 && abs(touchLastY-touchStartY) < 33) {
+        Serial.printf("Tactil x=%d y=%d vista=%u\n",touchStartX,touchStartY,static_cast<unsigned>(view));
+        handleTap(touchStartX,touchStartY);
+    }
+    setupTouchCorner = 0;
 }
 
 void setup() {
@@ -1035,13 +1186,14 @@ void loop() {
             lastActivity = millis() - (key == 'O' ? screenOffSeconds : suspendSeconds) * 1000UL;
             continue;
         }
-        if (key == 0 || !strchr("0123456789FPLCTDKVGA", key)) continue;
+        if (key == 0 || !strchr("0123456789FPLCTDKVGAM", key)) continue;
         if (recordActivity()) continue;
         if (key == 'D') toggleDemo();
         else if (key == 'K') toggleKeys();
         else if (key == 'V') toggleVolume();
         else if (key == 'G') toggleGames();
         else if (key == 'A') toggleSetup();
+        else if (key == 'M') { if (view == View::Sale) openControls(); else openSale(); }
         else handleRealKey(key);
     }
     static uint32_t lastTouch = 0;
