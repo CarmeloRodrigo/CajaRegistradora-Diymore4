@@ -11,11 +11,11 @@ from piper_tts.config import SynthesisConfig
 
 TRACKS = {
     1: "Hola! Benvinguda al supermercat. Què comprarem avui?",
-    2: "Compra acabada! Moltes gràcies. Fins aviat!",
+    2: "Compra acabada. Moltes gràcies! Fins aviat.",
     10: "Zero", 11: "U", 12: "Dos", 13: "Tres", 14: "Quatre",
     15: "Cinc", 16: "Sis", 17: "Set", 18: "Vuit", 19: "Nou",
     21: "Poma", 22: "Plàtan", 23: "Maduixa", 24: "Pa", 25: "Croissant",
-    26: "Galetes", 27: "Llet", 28: "Formatge", 29: "Iogurt", 30: "Cereals",
+    26: "Galetes", 27: "Llet fresca.", 28: "Formatge", 29: "Iogurt", 30: "Cereals",
     31: "Arròs", 32: "Pasta", 33: "Suc de taronja", 34: "Cafè",
     40: "Busca el producte. Quina tecla hem de prémer?",
     41: "Toca el número que veus.",
@@ -30,19 +30,25 @@ OUTPUT = ROOT / "audio" / "MP3"
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--only-checkout", action="store_true")
+    parser.add_argument("--only", nargs="+", type=int)
+    parser.add_argument("--model", type=Path, default=MODEL)
     args = parser.parse_args()
     checkout = {int(number): phrase for number, phrase in
                 json.loads((ROOT / "audio/cobro.json").read_text(encoding="utf-8"))["ca"].items()}
     tracks = checkout if args.only_checkout else {**TRACKS, **checkout}
-    voice = PiperVoice.load(MODEL)
+    if args.only:
+        tracks = {track: tracks[track] for track in args.only}
+    voice = PiperVoice.load(args.model)
     config = SynthesisConfig(length_scale=1.1)
+    clear_config = SynthesisConfig(length_scale=1.25, noise_scale=0.45,
+                                   noise_w_scale=0.5, sentence_silence=0.2)
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     OUTPUT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as directory:
         wav = Path(directory) / "speech.wav"
         for track, phrase in tracks.items():
             with wave.open(str(wav), "wb") as file:
-                voice.synthesize_wav(phrase, file, syn_config=config)
+                voice.synthesize_wav(phrase, file, syn_config=clear_config if track in (2, 27) else config)
             args = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y"]
             if 21 <= track <= 34:
                 args += ["-f", "lavfi", "-i", "sine=frequency=1100:duration=0.09:sample_rate=44100",
@@ -60,7 +66,12 @@ def main():
             else:
                 args += ["-i", str(wav), "-ar", "44100", "-ac", "1"]
             output = OUTPUT / f"{1000 + track:04d}.mp3"
-            subprocess.run(args + ["-b:a", "64k", str(output)], check=True)
+            if track in (2, 27):
+                graph = args.index("-filter_complex") + 1
+                pause_after = "[a]" if track == 27 else "[b]"
+                args[graph] = args[graph].replace(pause_after + ";", ",apad=pad_dur=0.12" + pause_after + ";", 1)
+                args[graph] = args[graph].replace("[out]", ",apad=pad_dur=0.22[out]")
+            subprocess.run(args + ["-b:a", "112k" if track in (2, 27) else "64k", str(output)], check=True)
             print(output.name, flush=True)
 
 
