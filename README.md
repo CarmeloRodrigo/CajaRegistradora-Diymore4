@@ -1,0 +1,76 @@
+# Mi supermercado — diymore 4 pulgadas
+
+Versión independiente para **E32R40T / ESP32-32E de 4 pulgadas**, con LCD ST7796S, táctil resistivo XPT2046 y amplificador de audio integrado. Utiliza Arduino C++ y PlatformIO en VS Code.
+
+## Funciones
+
+- Caja registradora con precios enteros de hasta cinco cifras, productos animados y total de seis cifras.
+- Quince botones físicos o teclado táctil, modo DEMO, tres juegos y ajustes ocultos.
+- Español, catalán e inglés. TOTAL anuncia el importe exacto y la compra terminada.
+- Audio desde la memoria interna, con 240 pistas G.711 μ-law a 11.025 Hz. No requiere microSD.
+- Apagado de la luz y suspensión ligera por inactividad, con reactivación mediante toque o tecla. La suspensión usa sondeo periódico; si se usa el monitor serie durante el reposo, puede ser necesario repetir la primera tecla.
+
+## Puesta en marcha
+
+1. Abre esta carpeta en VS Code y conecta la diymore por USB-C.
+2. Ejecuta **Diymore: compilar** y **Diymore: cargar por USB**.
+3. En el primer inicio, toca las tres cruces de calibración del panel táctil y suelta después de cada una. Se guardará en la memoria NVS.
+4. Para repetir la calibración, envía `R` desde el monitor serie a 115200 baudios.
+
+Las tareas de VS Code utilizan el entorno local `.venv` si existe. En este ordenador pueden reutilizar el entorno de herramientas de la carpeta hermana `CajaRegistradora`; el código, la configuración, los recursos y la compilación son independientes. También funciona desde la extensión PlatformIO con su entorno global. En otro ordenador, puedes instalar las herramientas localmente:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install platformio imageio-ffmpeg pillow
+```
+
+La versión de diymore utiliza `max_app_4MB.csv`, sin partición OTA, con espacio para el audio integrado. Los gráficos se escalan 1,5 veces manteniendo sus proporciones, con un búfer pequeño para limitar la RAM.
+
+## Conexiones de la diymore
+
+Según el esquema E32R40T, el conector I2C es P4, de cuatro pines y paso 1,25 mm. Identifica los pines por su función y numeración; confirma la orientación del conector real antes de conectar.
+
+| P4 diymore | Señal | Expansor I2C |
+|---|---|---|
+| 1 | VCC3V3 | VCC / VDD (3,3 V) |
+| 2 | SDA, GPIO32 | SDA |
+| 3 | SCL, GPIO25 | SCL |
+| 4 | GND | GND |
+
+**Expansor recomendado:** TCA9554 o PCA9554, con A0, A1 y A2 a GND para dirección `0x20` (7 bits). El módulo I2C debe estar alimentado a 3,3 V para mantener los niveles del ESP32. La placa contiene resistencias de bus I2C de 10 kΩ. Si el expansor ya tiene resistencias de bus, evita añadir más innecesarias.
+
+En `include/board.h` puedes seleccionar `KeyboardChip` y `KeyboardAddress`:
+
+| Expansor | Configuración | Dirección con A0–A2 a GND |
+|---|---|---|
+| TCA9554, PCA9554, PCA9534 | `Expander::Tca9554` | `0x20` |
+| PCA9554A / PCA9534A | `Expander::Tca9554` | `0x38` |
+| PCF8574 | `Expander::Pcf8574` | `0x20` |
+| PCF8574A | `Expander::Pcf8574` | `0x38` |
+| MCP23008 | `Expander::Mcp23008` | `0x20` |
+| MCP23017 | `Expander::Mcp23017` (usar puerto A, GPA0–GPA7) | `0x20` |
+
+En MCP23008 y MCP23017, conecta RESET a 3,3 V si el módulo no lo hace. INT puede quedar sin cable. Usamos ocho E/S del expansor; en los MCP23017 se utiliza solo GPA0–GPA7.
+
+La matriz utiliza el orden de cableado ya identificado en el teclado original:
+
+| | C1 (P4/GPA4) | C2 (P5/GPA5) | C3 (P6/GPA6) | C4 (P7/GPA7) |
+|---|---|---|---|---|
+| F1 (P0/GPA0) | 1 | 2 | 3 | Cereales |
+| F2 (P1/GPA1) | 4 | 5 | 6 | Fruta |
+| F3 (P2/GPA2) | 7 | 8 | 9 | Panadería |
+| F4 (P3/GPA3) | 0 | Libre | TOTAL | Leche |
+
+P0–P7 son las E/S del expansor. Cada columna lleva una resistencia de 10 kΩ a 3,3 V. Cada uno de los quince pulsadores se conecta en serie con un diodo 1N4148, con la banda del cátodo hacia la fila. F4 C4 es la posición prevista de Leche; comprueba el contacto de esa tecla. El monitor serie registra cada pulsación como `TeclaFisica F1 C1 = 1`.
+
+El audio usa el amplificador integrado (GPIO4 habilitación activa baja, DAC GPIO26). Conecta el altavoz de 4 Ω y 3 W directamente al conector SPEAKER de dos pines, sin unir ninguna salida del altavoz a GND. El amplificador entrega como máximo aproximadamente 2 W a 4 Ω con 5 V de alimentación. La batería usa el conector BAT de 1,25 mm, 3,7 V nominal y 4,2 V de carga. Confirma la polaridad antes de conectar. El conector USB-C admite alimentación regulada de 5 V y carga la batería mediante el TP4054 de la placa.
+
+## Audio e ilustraciones
+
+Los MP3 originales están en `audio/MP3`. Las voces ES y EN se generan con `audio/generar.ps1` (Windows). La voz catalana usa Piper y el modelo `ca_ES-upc_ona-medium.onnx` con su archivo JSON en `.venv/voice-models`. El vocabulario de importes está en `audio/cobro.json`. Tras modificar las voces, ejecuta `python tools/prepare_audio.py` con `imageio-ffmpeg` instalado y recompila. Las ilustraciones están en `src/product_icons.cpp`; se regeneran con `python tools/generate_icons.py` y Pillow.
+
+## Fuentes
+
+- [Especificación E32R40T](https://www.lcdwiki.com/4.0inch_ESP32-32E_Display)
+- [Esquema eléctrico oficial](https://www.lcdwiki.com/res/E32R40T/4.0inch_ESP32-32E_E32R40T_E32N40T_Schematic.pdf)
+- [TCA9554](https://www.ti.com/product/TCA9554), [PCA9554](https://www.nxp.com/products/interfaces/ic-spi-i3c-interface-devices/general-purpose-i-o-gpio/8-bit-ic-bus-and-smbus-i-o-port-with-interrupt%3APCA9554_PCA9554A), [PCF8574](https://www.nxp.com/products/PCF8574_74A), [MCP23008](https://www.microchip.com/en-us/product/mcp23008)
