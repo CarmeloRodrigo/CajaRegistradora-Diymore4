@@ -1,7 +1,11 @@
 #pragma once
 
 #include <Arduino.h>
+#include <atomic>
 #include <driver/dac_continuous.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include <freertos/task.h>
 
 class RegisterAudio {
 public:
@@ -11,17 +15,21 @@ public:
     bool playSequence(const uint16_t *tracks, size_t count);
     void stop();
     void volume(uint8_t level);
-    void poll();
-    bool isPlaying() const { return active; }
+    bool isPlaying() const;
 
 private:
-    bool loadNextTrack();
+    struct Command {
+        uint16_t tracks[MaxSequence];
+        size_t count;
+    };
+    static void workerEntry(void *context);
+    void worker();
+    void playCommand(const Command &command);
+    bool writeSamples(const uint8_t *samples, size_t count);
+    bool interrupted() const;
+
     dac_continuous_handle_t channel = nullptr;
-    const uint8_t *next = nullptr;
-    size_t remaining = 0;
-    uint8_t level = 8;
-    bool active = false;
-    uint32_t drainUntil = 0;
-    uint16_t sequence[MaxSequence] = {};
-    size_t sequenceCount = 0, sequenceIndex = 0;
+    QueueHandle_t commands = nullptr;
+    std::atomic<uint8_t> level{8};
+    std::atomic<bool> active{false};
 };

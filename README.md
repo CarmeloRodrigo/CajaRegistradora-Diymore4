@@ -7,7 +7,7 @@ Versión independiente para **E32R40T / ESP32-32E de 4 pulgadas**, con LCD ST779
 - Caja registradora con precios enteros de hasta cinco cifras, productos animados y total de seis cifras.
 - Quince botones físicos o teclado táctil, modo DEMO, tres juegos y ajustes ocultos.
 - Español, catalán e inglés. TOTAL anuncia el importe exacto y la compra terminada.
-- Audio desde la memoria interna, con 240 pistas G.711 μ-law a 11.025 Hz. No requiere microSD.
+- Audio desde la memoria interna, con 240 pistas IMA ADPCM a 16 kHz, con nivel de voz equilibrado y reproducción DAC en una tarea dedicada. No requiere microSD.
 - Apagado de la luz y suspensión ligera por inactividad, con reactivación mediante toque o tecla. La suspensión usa sondeo periódico; si se usa el monitor serie durante el reposo, puede ser necesario repetir la primera tecla.
 
 ## Puesta en marcha
@@ -24,7 +24,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install platformio imageio-ffmpeg pillow
 ```
 
-La versión de diymore utiliza `max_app_4MB.csv`, sin partición OTA, con espacio para el audio integrado. Los gráficos se escalan 1,5 veces manteniendo sus proporciones, con un búfer pequeño para limitar la RAM.
+La versión de diymore utiliza `max_app_4MB.csv`, sin partición OTA, con espacio para el audio integrado. La interfaz se escala 1,5 veces manteniendo sus proporciones. Las ilustraciones se componen a resolución física de 144 × 144 píxeles, con sombras suaves y transferencia por franjas para limitar la RAM.
 
 ## Conexiones de la diymore
 

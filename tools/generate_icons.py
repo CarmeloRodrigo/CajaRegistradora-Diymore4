@@ -1,8 +1,9 @@
 """Draw the grocery toy icons and convert them to the screen's RGB565 format."""
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-SIZE = 96
+BASE_SIZE = 96
+SIZE = 144
 SCALE = 4
 BACKGROUND = "#FFEFCD"  # RGB565 0xFF79, the interface's background color.
 PAPER = "#E8E2CD"
@@ -11,7 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class Icon:
     def __init__(self):
-        self.image = Image.new("RGB", (SIZE * SCALE, SIZE * SCALE), BACKGROUND)
+        self.image = Image.new("RGB", (BASE_SIZE * SCALE, BASE_SIZE * SCALE), BACKGROUND)
+        # A soft contact shadow and antialiasing add depth while keeping the toy palette.
+        shadow = Image.new("RGBA", self.image.size, (0, 0, 0, 0))
+        ImageDraw.Draw(shadow).ellipse(self.coordinates((15, 79, 84, 92)), fill=(99, 73, 42, 70))
+        shadow = shadow.filter(ImageFilter.GaussianBlur(2.8 * SCALE))
+        self.image = Image.alpha_composite(self.image.convert("RGBA"), shadow).convert("RGB")
         self.draw = ImageDraw.Draw(self.image)
 
     def coordinates(self, values):
@@ -47,7 +53,8 @@ def apple(i):
     i.ellipse((23, 23, 57, 78), "#C73537")
     i.ellipse((43, 23, 76, 80), "#C73537")
     i.rect((33, 35, 65, 77), "#C73537", 13)
-    i.ellipse((25, 31, 37, 57), "#E05149")
+    i.ellipse((24, 30, 40, 60), "#DF5148")
+    i.ellipse((25, 32, 36, 54), "#E96355")
     i.ellipse((28, 35, 34, 44), "#EF7163")
     i.arc((19, 30, 78, 84), 23, 132, "#942B31", 2)
 
@@ -86,6 +93,8 @@ def toast(i):
     i.rect((43, 48, 76, 80), "#D7AE7C", 6)
     i.arc((37, 35, 81, 62), 195, 325, "#E4C097", 2)
     i.line([(14, 53), (13, 65), (18, 74)], "#987059", 2)
+    for x, y in [(49,55),(61,48),(70,62),(54,70),(64,74)]:
+        i.ellipse((x,y,x+2,y+2),"#C49B6B")
 
 
 def croissant(i):
@@ -138,6 +147,7 @@ def carton(i, accent, dark, is_milk):
     i.rect((20, 34, 71, 88),"#E9E7D9",3)
     i.rect((20, 70, 71, 88),accent,2)
     i.line([(22,35),(22,68)],"#F8F3DE",2)
+    i.line([(67,35),(67,69)],"#C8C9B6",1)
     i.ellipse((33, 22, 53, 34),dark)
     i.ellipse((33, 19, 53, 30),accent)
     i.arc((35,20,50,28),190,320,"#DBD9B7",1)
@@ -181,6 +191,7 @@ def box(i, base, side, top):
     i.rect((18,15,73,89),base,5)
     i.rect((18,17,23,87),side,4)
     i.line([(25,19),(66,19)],top,2)
+    i.line([(70,24),(70,85)],top,1)
 
 
 def cereals(i):
@@ -255,13 +266,13 @@ def main():
     source.extend(['        default: return nullptr;', '    }', '}', ''])
     (ROOT / 'src' / 'product_icons.cpp').write_text('\n'.join(source), encoding='ascii')
 
-    # A contact sheet to inspect the actual firmware artwork at twice its native size.
+    # A contact sheet to inspect the actual firmware artwork with antialiased previews.
     preview = Image.new('RGB', (4*224, 4*236), BACKGROUND)
     pd = ImageDraw.Draw(preview)
     font = ImageFont.truetype('arialbd.ttf', 20)
     for index, (_, name, image) in enumerate(icons):
         x,y = (index%4)*224,(index//4)*236
-        preview.paste(image.resize((192,192), Image.Resampling.NEAREST), (x+16,y+5))
+        preview.paste(image.resize((192,192), Image.Resampling.LANCZOS), (x+16,y+5))
         pd.text((x+112,y+201),name,fill='#254C39',font=font,anchor='ma')
     preview.save(ROOT / 'referencias' / 'Iconos-productos.png')
 

@@ -24,6 +24,8 @@ constexpr int PanelWidth = 480, PanelHeight = 320;
 constexpr int ViewportTop = (PanelHeight - ScreenHeight * 3 / 2) / 2;
 Arduino_GFX *gfx = display;
 bool canvasReady = false;
+const uint16_t *nativeIconPixels = nullptr;
+int nativeIconLeft = 0, nativeIconTop = 0;
 Keyboard keyboard;
 RegisterAudio audio;
 
@@ -506,9 +508,24 @@ void mascot(int x, int y, int offset) {
 }
 
 void drawProduct(const Product &p, int x, int y) {
-    if (const uint16_t *pixels = productIcon(p.track)) {
-        gfx->draw16bitRGBBitmap(x - IconSize / 2, y - IconSize / 2,
-                                pixels, IconSize, IconSize);
+    const uint16_t *pixels = productIcon(p.track);
+    if (!pixels) return;
+    if (canvasReady) {
+        // Composite native 144-pixel artwork during the scaled display transfer.
+        nativeIconPixels = pixels;
+        nativeIconLeft = x * 3 / 2 - IconSize / 2;
+        nativeIconTop = y * 3 / 2 - IconSize / 2;
+    } else {
+        // Keep a usable logical-size icon if the canvas cannot be allocated.
+        constexpr int LogicalIconSize = 96;
+        uint16_t row[LogicalIconSize];
+        for (int sy = 0; sy < LogicalIconSize; ++sy) {
+            for (int sx = 0; sx < LogicalIconSize; ++sx) {
+                row[sx] = pixels[(sy * 3 / 2) * IconSize + sx * 3 / 2];
+            }
+            gfx->draw16bitRGBBitmap(x - LogicalIconSize / 2, y - LogicalIconSize / 2 + sy,
+                                    row, LogicalIconSize, 1);
+        }
     }
 }
 
@@ -664,6 +681,7 @@ void drawSetup() {
 }
 
 void drawScreen() {
+    nativeIconPixels = nullptr;
     gfx->fillScreen(Cream);
     if (view == View::Setup) {
         drawSetup();
@@ -730,10 +748,19 @@ void flushScaled(int firstRow, int rowCount) {
         int rows = min(RowsPerBand, end-y);
         for (int r = 0; r < rows; ++r) {
             const uint16_t *source = frame + ((y+r)*2/3)*ScreenWidth;
-            for (int x = 0; x < PanelWidth; ++x) scaled[r*PanelWidth+x] = source[x*2/3];
+            uint16_t *target = scaled + r * PanelWidth;
+            for (int x = 0; x < PanelWidth; ++x) target[x] = source[x*2/3];
+            int iconRow = y+r-nativeIconTop;
+            if (nativeIconPixels && iconRow >= 0 && iconRow < IconSize) {
+                int left = max(0, nativeIconLeft);
+                int right = min(PanelWidth, nativeIconLeft + IconSize);
+                if (right > left) {
+                    memcpy(target + left, nativeIconPixels + iconRow * IconSize + left - nativeIconLeft,
+                           (right-left) * sizeof(uint16_t));
+                }
+            }
         }
         display->draw16bitRGBBitmap(0, ViewportTop+y, scaled, PanelWidth, rows);
-        audio.poll();
     }
 }
 
@@ -771,6 +798,7 @@ void animate(uint32_t now) {
         gfx->fillRect(16, 35, 102, 105, Cream);
         constexpr int offsets[] = {0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1};
         int offset = offsets[animation % (sizeof(offsets) / sizeof(offsets[0]))];
+        nativeIconPixels = nullptr;
         if (sale.product) drawProduct(*sale.product, 65, 89 + offset);
         else mascot(65, 89, offset);
     } else {
@@ -1027,7 +1055,6 @@ void loop() {
         waitDuringRest();
         return;
     }
-    audio.poll();
     runDemo(now);
     updateGame(now);
     if (dirty) {
@@ -1036,7 +1063,6 @@ void loop() {
         dirty = false;
     }
     animate(now);
-    audio.poll();
     delay(2);
 }
 
