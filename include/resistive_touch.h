@@ -21,6 +21,11 @@ public:
             swapped = prefs.getBool("swap", false);
             x0 = prefs.getInt("x0", x0); x1 = prefs.getInt("x1", x1);
             y0 = prefs.getInt("y0", y0); y1 = prefs.getInt("y1", y1);
+            // Old calibrations did not store their orientation and used rotation 1.
+            if (prefs.getUChar("rotation", 1) != Board::LcdRotation) {
+                int temp = x0; x0 = x1; x1 = temp;
+                temp = y0; y0 = y1; y1 = temp;
+            }
         }
         prefs.end();
         return valid && abs(x1-x0) > 500 && abs(y1-y0) > 500;
@@ -79,6 +84,7 @@ public:
             prefs.putBool("swap", swapped);
             prefs.putInt("x0", x0); prefs.putInt("x1", x1);
             prefs.putInt("y0", y0); prefs.putInt("y1", y1);
+            prefs.putUChar("rotation", Board::LcdRotation);
             prefs.putUChar("valid", 1);
             prefs.end();
         }
@@ -88,7 +94,10 @@ public:
 private:
     // Approximate default, replaced by on-screen calibration.
     bool swapped = true;
-    int x0 = 360, x1 = 3750, y0 = 3700, y1 = 360;
+    int x0 = Board::LcdRotation == 3 ? 3750 : 360;
+    int x1 = Board::LcdRotation == 3 ? 360 : 3750;
+    int y0 = Board::LcdRotation == 3 ? 360 : 3700;
+    int y1 = Board::LcdRotation == 3 ? 3700 : 360;
 
     uint16_t axis(uint8_t command) {
         SPI.transfer(command);

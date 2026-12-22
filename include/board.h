@@ -5,7 +5,7 @@ namespace Board {
 // LCDWIKI E32R40T / Diymore 4.0-inch ESP32-32E.
 constexpr int LcdDc = 2, LcdCs = 15, LcdClock = 14, LcdMosi = 13, LcdMiso = 12;
 constexpr int LcdReset = -1, LcdBacklight = 27;
-constexpr uint8_t LcdRotation = 1;
+constexpr uint8_t LcdRotation = 3;
 constexpr bool LcdInverted = false;
 constexpr int TouchCs = 33, TouchIrq = 36;
 constexpr int Sda = 32, Scl = 25;
