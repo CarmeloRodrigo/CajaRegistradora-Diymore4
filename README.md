@@ -52,16 +52,16 @@ En `include/board.h` puedes seleccionar `KeyboardChip` y `KeyboardAddress`:
 
 En MCP23008 y MCP23017, conecta RESET a 3,3 V si el módulo no lo hace. INT puede quedar sin cable. Usamos ocho E/S del expansor; en los MCP23017 se utiliza solo GPA0–GPA7.
 
-La matriz utiliza el orden de cableado ya identificado en el teclado original:
+La matriz utiliza el orden real de cableado de la diymore, con las columnas invertidas:
 
 | | C1 (P4/GPA4) | C2 (P5/GPA5) | C3 (P6/GPA6) | C4 (P7/GPA7) |
 |---|---|---|---|---|
-| F1 (P0/GPA0) | 1 | 2 | 3 | Cereales |
-| F2 (P1/GPA1) | 4 | 5 | 6 | Fruta |
-| F3 (P2/GPA2) | 7 | 8 | 9 | Panadería |
-| F4 (P3/GPA3) | 0 | Libre | TOTAL | Leche |
+| F1 (P0/GPA0) | Cereales | 3 | 2 | 1 |
+| F2 (P1/GPA1) | Fruta | 6 | 5 | 4 |
+| F3 (P2/GPA2) | Panadería | 9 | 8 | 7 |
+| F4 (P3/GPA3) | Leche | TOTAL | Libre | 0 |
 
-P0–P7 son las E/S del expansor. Cada columna lleva una resistencia de 10 kΩ a 3,3 V. Cada uno de los quince pulsadores se conecta en serie con un diodo 1N4148, con la banda del cátodo hacia la fila. F4 C4 es la posición prevista de Leche; comprueba el contacto de esa tecla. En el MCP23017 también se activan las resistencias internas de las columnas. El monitor serie admite `M` para alternar la caja y Opciones y registra cada pulsación como `TeclaFisica F1 C1 = 1`.
+P0–P7 son las E/S del expansor. Cada columna lleva una resistencia de 10 kΩ a 3,3 V. Cada uno de los quince pulsadores se conecta en serie con un diodo 1N4148, con la banda del cátodo hacia la fila. F4 C1 es la posición de Leche; comprueba el contacto de esa tecla. En el MCP23017 también se activan las resistencias internas de las columnas. El monitor serie admite `M` para alternar la caja y Opciones y registra cada pulsación como `TeclaFisica F1 C4 = 1`.
 
 El audio usa el amplificador integrado (GPIO4 habilitación activa baja, DAC GPIO26). Conecta el altavoz de 4 Ω y 3 W directamente al conector SPEAKER de dos pines, sin unir ninguna salida del altavoz a GND. El amplificador entrega como máximo aproximadamente 2 W a 4 Ω con 5 V de alimentación. La batería usa el conector BAT de 1,25 mm, 3,7 V nominal y 4,2 V de carga. Confirma la polaridad antes de conectar. El conector USB-C admite alimentación regulada de 5 V y carga la batería mediante el TP4054 de la placa.
 

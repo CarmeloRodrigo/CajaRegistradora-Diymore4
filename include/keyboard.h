@@ -56,9 +56,9 @@ public:
         if (now - changedAt < 25 || pressed == stableState) return 0;
         uint16_t newKeys = pressed & ~stableState;
         stableState = pressed;
-        // Physical wiring: EXIO0 scans the 1-3 keys, EXIO2 scans the 7-9 keys.
-        // Category buttons share column 4, and TOTAL is wired to column 3.
-        const char keys[] = "123C456F789P0 TL";
+        // Columns are connected in reverse order on the Diymore keyboard.
+        // GPA4 reads category keys; GPA7 reads 1, 4, 7 and 0.
+        const char keys[] = "C321F654P987LT 0";
         char detected = 0;
         for (uint8_t i = 0; i < 16; ++i) {
             if (!(newKeys & (1u << i))) continue;
