@@ -12,8 +12,8 @@ constexpr int SdClock = 18, SdMiso = 19, SdMosi = 23, SdCs = 5;
 constexpr int Sda = 32, Scl = 25;
 constexpr int AudioEnable = 4; // Active low. Internal DAC channel 2 is GPIO26.
 enum class Expander { Tca9554, Pcf8574, Mcp23008, Mcp23017 };
-constexpr Expander KeyboardChip = Expander::Tca9554; // Also PCA9554/PCA9534.
-constexpr uint8_t KeyboardAddress = 0x20; // A0-A2 grounded; 0x38 for PCA/PCF A variants.
+constexpr Expander KeyboardChip = Expander::Mcp23017; // CJMCU-2317.
+constexpr uint8_t KeyboardAddress = 0; // Auto-detect 0x20-0x27. Set a fixed address if needed.
 constexpr bool AudioEnabled = true;
 constexpr uint32_t ScreenOffDelayMs = 60 * 1000;
 constexpr uint32_t SuspendDelayMs = 3 * 60 * 1000;

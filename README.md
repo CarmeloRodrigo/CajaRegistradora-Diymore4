@@ -37,7 +37,7 @@ Según el esquema E32R40T, el conector I2C es P4, de cuatro pines y paso 1,25 mm
 | 3 | SCL, GPIO25 | SCL |
 | 4 | GND | GND |
 
-**Expansor recomendado:** TCA9554 o PCA9554, con A0, A1 y A2 a GND para dirección `0x20` (7 bits). El módulo I2C debe estar alimentado a 3,3 V para mantener los niveles del ESP32. La placa contiene resistencias de bus I2C de 10 kΩ. Si el expansor ya tiene resistencias de bus, evita añadir más innecesarias.
+**Expansor configurado:** MCP23017 CJMCU-2317 (Gerui). El módulo I2C debe estar alimentado a 3,3 V para mantener los niveles del ESP32. La configuración `KeyboardAddress = 0` busca automáticamente una única dirección entre `0x20` y `0x27`. En el CJMCU-2317 con resistencias de dirección incorporadas, deja A0, A1 y A2 sin conectar (habitualmente `0x20`). Si tu revisión no tiene esas resistencias, fija los niveles de A0-A2 de acuerdo con su esquema. Si hay varios dispositivos en ese rango, configura su dirección explícita. El monitor serie indica la dirección detectada.
 
 En `include/board.h` puedes seleccionar `KeyboardChip` y `KeyboardAddress`:
 
@@ -61,18 +61,18 @@ La matriz utiliza el orden de cableado ya identificado en el teclado original:
 | F3 (P2/GPA2) | 7 | 8 | 9 | Panadería |
 | F4 (P3/GPA3) | 0 | Libre | TOTAL | Leche |
 
-P0–P7 son las E/S del expansor. Cada columna lleva una resistencia de 10 kΩ a 3,3 V. Cada uno de los quince pulsadores se conecta en serie con un diodo 1N4148, con la banda del cátodo hacia la fila. F4 C4 es la posición prevista de Leche; comprueba el contacto de esa tecla. El monitor serie admite `M` para alternar la caja y Opciones y registra cada pulsación como `TeclaFisica F1 C1 = 1`.
+P0–P7 son las E/S del expansor. Cada columna lleva una resistencia de 10 kΩ a 3,3 V. Cada uno de los quince pulsadores se conecta en serie con un diodo 1N4148, con la banda del cátodo hacia la fila. F4 C4 es la posición prevista de Leche; comprueba el contacto de esa tecla. En el MCP23017 también se activan las resistencias internas de las columnas. El monitor serie admite `M` para alternar la caja y Opciones y registra cada pulsación como `TeclaFisica F1 C1 = 1`.
 
 El audio usa el amplificador integrado (GPIO4 habilitación activa baja, DAC GPIO26). Conecta el altavoz de 4 Ω y 3 W directamente al conector SPEAKER de dos pines, sin unir ninguna salida del altavoz a GND. El amplificador entrega como máximo aproximadamente 2 W a 4 Ω con 5 V de alimentación. La batería usa el conector BAT de 1,25 mm, 3,7 V nominal y 4,2 V de carga. Confirma la polaridad antes de conectar. El conector USB-C admite alimentación regulada de 5 V y carga la batería mediante el TP4054 de la placa.
 
 ## Audio de alta calidad en microSD
 
 1. Usa una tarjeta microSD con sistema de archivos FAT32.
-2. Copia el archivo `audio/SD/caja32.pcm` a la ra�z de la tarjeta (8,5 MB).
+2. Copia el archivo `audio/SD/caja32.pcm` a la raíz de la tarjeta (8,5 MB).
 3. Apaga la diymore, introduce la tarjeta en su ranura y vuelve a encenderla.
-4. El monitor serie indica `Audio microSD: PCM 32000 Hz listo` si la tarjeta est� preparada. Si falta o no es v�lida, se usan las voces integradas.
+4. El monitor serie indica `Audio microSD: PCM 32000 Hz listo` si la tarjeta está preparada. Si falta o no es válida, se usan las voces integradas.
 
-La tarjeta conserva las 240 pistas de espa�ol, catal�n e ingl�s. La ranura utiliza SPI independiente (SCK 18, MISO 19, MOSI 23, CS 5). Para regenerar el archivo de la tarjeta tras modificar los MP3, ejecuta `python tools/prepare_sd_audio.py`.
+La tarjeta conserva las 240 pistas de español, catalán e inglés. La ranura utiliza SPI independiente (SCK 18, MISO 19, MOSI 23, CS 5). Para regenerar el archivo de la tarjeta tras modificar los MP3, ejecuta `python tools/prepare_sd_audio.py`.
 
 ## Audio e ilustraciones
 

@@ -6,6 +6,9 @@
 class Keyboard {
 public:
     bool begin() {
+        ready = false;
+        address = Board::KeyboardAddress;
+        if (!address && !detectAddress()) return false;
         switch (Board::KeyboardChip) {
             case Board::Expander::Pcf8574:
                 ready = writePort(0xff);
@@ -14,12 +17,13 @@ public:
                 ready = write(0x0a, 0) && write(0x01, 0) && write(0x00, 0xff);
                 break;
             case Board::Expander::Mcp23017:
-                ready = write(0x14, 0) && write(0x02, 0) && write(0x00, 0xff);
+                ready = write(0x14, 0) && write(0x02, 0) && write(0x00, 0xff) && write(0x0c, 0xf0);
                 break;
             case Board::Expander::Tca9554:
                 ready = write(1, 0) && write(2, 0) && write(3, 0xff);
                 break;
         }
+        if (ready) Serial.printf("Teclado I2C: direccion 0x%02X\n", address);
         return ready;
     }
 
@@ -67,8 +71,23 @@ public:
 
 private:
     bool ready = false;
+    uint8_t address = 0;
     uint16_t candidateState = 0, stableState = 0;
     uint32_t lastScan = 0, changedAt = 0;
+
+    bool detectAddress() {
+        for (uint8_t candidate = 0x20; candidate <= 0x27; ++candidate) {
+            Wire.beginTransmission(candidate);
+            if (Wire.endTransmission() != 0) continue;
+            if (address) {
+                Serial.println("Teclado I2C: varias direcciones; configurar KeyboardAddress");
+                return false;
+            }
+            address = candidate;
+        }
+        if (!address) Serial.println("Teclado I2C: no se encontro expansor entre 0x20 y 0x27");
+        return address != 0;
+    }
 
     bool setRows(uint8_t inputs) {
         switch (Board::KeyboardChip) {
@@ -82,7 +101,7 @@ private:
     bool readInputs(uint8_t &value) {
         switch (Board::KeyboardChip) {
             case Board::Expander::Pcf8574:
-                if (Wire.requestFrom(Board::KeyboardAddress, uint8_t(1)) != 1) return false;
+                if (Wire.requestFrom(address, uint8_t(1)) != 1) return false;
                 value = Wire.read();
                 return true;
             case Board::Expander::Mcp23008: return read(0x09, value);
@@ -92,23 +111,23 @@ private:
     }
 
     bool writePort(uint8_t value) {
-        Wire.beginTransmission(Board::KeyboardAddress);
+        Wire.beginTransmission(address);
         Wire.write(value);
         return Wire.endTransmission() == 0;
     }
 
     bool write(uint8_t reg, uint8_t value) {
-        Wire.beginTransmission(Board::KeyboardAddress);
+        Wire.beginTransmission(address);
         Wire.write(reg);
         Wire.write(value);
         return Wire.endTransmission() == 0;
     }
 
     bool read(uint8_t reg, uint8_t &value) {
-        Wire.beginTransmission(Board::KeyboardAddress);
+        Wire.beginTransmission(address);
         Wire.write(reg);
         if (Wire.endTransmission(false) != 0) return false;
-        if (Wire.requestFrom(Board::KeyboardAddress, uint8_t(1)) != 1) return false;
+        if (Wire.requestFrom(address, uint8_t(1)) != 1) return false;
         value = Wire.read();
         return true;
     }
