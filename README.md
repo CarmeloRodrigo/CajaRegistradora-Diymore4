@@ -26,6 +26,22 @@ python -m venv .venv
 
 La versión de diymore utiliza `max_app_4MB.csv`, sin partición OTA, con espacio para el audio integrado. La interfaz se escala 1,5 veces manteniendo sus proporciones. Las ilustraciones se componen a resolución física de 144 × 144 píxeles, con sombras suaves y transferencia por franjas para limitar la RAM. La mascota y los textos DejaVu Sans Bold con antialias se componen también a resolución nativa; la tipografía puede regenerarse con `python tools/generate_ui_fonts.py`.
 
+## Comprar con el teclado
+
+Pulsa la tecla de una categoría para ver hasta nueve productos numerados con su dibujo y precio. Elige un número del 1 al 9 o toca su tarjeta para que se añada al ticket. Si hay más productos, pulsa otra vez la misma categoría o usa las flechas de la pantalla. Pulsa 0 para volver al ticket. **TOTAL** cierra la compra y anuncia el importe. Cuando hay más de tres líneas, puedes recorrer el ticket tocando sus flechas.
+
+## Catálogo local desde el móvil
+
+1. Toca las dos esquinas inferiores de la pantalla para abrir Ajustes y pulsa **WEB**.
+2. Conecta el móvil a la Wi-Fi **CajaRegistradora** con la clave de la caja que aparece en la pantalla.
+3. Abre `http://192.168.4.1` en el navegador. Si el móvil avisa de que la red carece de Internet, mantén la conexión.
+4. Guarda los precios en euros enteros o añade productos con nombre y categoría. El catálogo admite 32 productos incluidos los 14 de fábrica. En **Imagen**, elige un dibujo o selecciona una foto JPG/PNG. Ajusta el recorte en la vista previa y guarda. La caja almacena las fotos en la microSD, en `/caja-img`, y utiliza el dibujo original o la mascota si falta la foto.
+5. Pulsa **Volver a la caja** en la web o **CAJA** en la pantalla. Los productos que añadas aparecen primero en su categoría al volver a jugar. La red también se cierra tras quince minutos de inactividad en la red local o cinco minutos sin dispositivos conectados a la red de la caja. El catálogo se conserva al apagar y las ventas ya registradas conservan su importe.
+
+Para usar tu red habitual sin pasar por el punto de acceso, abre **Opciones → Ajustes → WEB → REDES** en la pantalla de la caja. Selecciona tu Wi-Fi de 2,4 GHz y escribe la clave con el teclado táctil. La caja guarda la red tras conectarse. Abre la dirección de la pantalla desde cualquier equipo de tu red. El usuario es `caja` y la clave es el PIN de la caja. Si tu red habitual falla, la diymore ofrece de nuevo su propia Wi-Fi. El catálogo también conserva **Configurar Wi-Fi** en la página web.
+
+En los productos personalizados puedes cambiar el nombre en cada idioma y adjuntar una grabación MP3 o WAV de hasta 3 segundos por idioma. Si falta una traducción, la pantalla muestra el nombre principal. Si falta la grabación para el idioma activo, la caja omite la locución. La opción **Eliminar producto** pide confirmación y borra el registro personalizado junto con su foto y sus audios.
+
 ## Conexiones de la diymore
 
 Según el esquema E32R40T, el conector I2C es P4, de cuatro pines y paso 1,25 mm. Identifica los pines por su función y numeración; confirma la orientación del conector real antes de conectar.

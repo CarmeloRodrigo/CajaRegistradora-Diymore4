@@ -2,8 +2,8 @@
 #include <Arduino.h>
 
 struct Product {
-    const char *name;
-    uint16_t cents;
+    char name[25];
+    uint32_t cents;
     uint8_t category;
     uint16_t track;
 };
@@ -17,18 +17,5 @@ constexpr Product Products[] = {
     {"Cafe", 300, 3, 34}
 };
 
-// Each category can have a different number of products.
-inline const Product *nextProduct(uint8_t category, uint8_t &cursor) {
-    uint8_t count = 0;
-    const Product *first = nullptr;
-    const Product *selected = nullptr;
-    for (const Product &product : Products) {
-        if (product.category != category) continue;
-        if (!first) first = &product;
-        if (count == cursor) selected = &product;
-        ++count;
-    }
-    if (!count) return nullptr;
-    cursor = selected ? (cursor + 1) % count : 1 % count;
-    return selected ? selected : first;
-}
+constexpr size_t BuiltinCount = sizeof(Products) / sizeof(Products[0]);
+constexpr size_t CatalogCapacity = 32;

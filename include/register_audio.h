@@ -12,6 +12,7 @@ public:
     static constexpr size_t MaxSequence = 16;
     bool begin();
     void play(uint16_t track);
+    void playCustom(uint32_t sound);
     bool playSequence(const uint16_t *tracks, size_t count);
     void stop();
     void volume(uint8_t level);
@@ -21,6 +22,7 @@ private:
     struct Command {
         uint16_t tracks[MaxSequence];
         size_t count;
+        uint32_t sound;
     };
     static void workerEntry(void *context);
     void worker();

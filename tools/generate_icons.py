@@ -1,4 +1,5 @@
 """Draw the grocery toy icons and convert them to the screen's RGB565 format."""
+from itertools import groupby
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -328,13 +329,20 @@ def main():
               '#include <Arduino.h>', '#include "product_icons.h"', '']
     for track, name, image in icons:
         pixels = [rgb565(pixel) for pixel in image.getdata()]
-        source.append(f'const uint16_t icon{track}[IconSize * IconSize] PROGMEM = {{ // {name}')
-        for start in range(0, len(pixels), 12):
-            source.append('    ' + ', '.join(f'0x{v:04x}' for v in pixels[start:start+12]) + ',')
-        source.extend(['};', ''])
-    source.extend(['const uint16_t *productIcon(uint16_t track) {',
+        offsets, runs = [], []
+        for start in range(0, len(pixels), SIZE):
+            offsets.append(len(runs))
+            for color, group in groupby(pixels[start:start + SIZE]):
+                runs.extend((sum(1 for _ in group), color))
+        for suffix, values in (("Rows", offsets), ("Runs", runs)):
+            source.append(f'const uint16_t icon{track}{suffix}[] PROGMEM = {{ // {name}')
+            for start in range(0, len(values), 12):
+                source.append('    ' + ', '.join(f'0x{v:04x}' for v in values[start:start+12]) + ',')
+            source.extend(['};', ''])
+        source.extend([f'const ProductIcon icon{track} = {{icon{track}Rows, icon{track}Runs}};', ''])
+    source.extend(['const ProductIcon *productIcon(uint16_t track) {',
                    '    switch (track) {'])
-    source.extend(f'        case {track}: return icon{track};' for track, _, _ in icons)
+    source.extend(f'        case {track}: return &icon{track};' for track, _, _ in icons)
     source.extend(['        default: return nullptr;', '    }', '}', ''])
     (ROOT / 'src' / 'product_icons.cpp').write_text('\n'.join(source), encoding='ascii')
 

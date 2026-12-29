@@ -32,10 +32,13 @@ def main():
     parser.add_argument("--only-checkout", action="store_true")
     parser.add_argument("--only", nargs="+", type=int)
     parser.add_argument("--model", type=Path, default=MODEL)
+    parser.add_argument("--name", default="", help="Optional name in the welcome message")
     args = parser.parse_args()
     checkout = {int(number): phrase for number, phrase in
                 json.loads((ROOT / "audio/cobro.json").read_text(encoding="utf-8"))["ca"].items()}
     tracks = checkout if args.only_checkout else {**TRACKS, **checkout}
+    if args.name and 1 in tracks:
+        tracks[1] = f"Hola, {args.name}! Benvinguda al supermercat. Què comprarem avui?"
     if args.only:
         tracks = {track: tracks[track] for track in args.only}
     voice = PiperVoice.load(args.model)

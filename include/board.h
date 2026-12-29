@@ -10,6 +10,7 @@ constexpr bool LcdInverted = false;
 constexpr int TouchCs = 33, TouchIrq = 36;
 constexpr int SdClock = 18, SdMiso = 19, SdMosi = 23, SdCs = 5;
 constexpr int Sda = 32, Scl = 25;
+constexpr int BatteryAdc = 34; // BAT_ADC, onboard 100 kOhm / 100 kOhm divider.
 constexpr int AudioEnable = 4; // Active low. Internal DAC channel 2 is GPIO26.
 enum class Expander { Tca9554, Pcf8574, Mcp23008, Mcp23017 };
 constexpr Expander KeyboardChip = Expander::Mcp23017; // CJMCU-2317.

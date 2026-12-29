@@ -1,4 +1,5 @@
 #include "register_audio.h"
+#include "catalog_media.h"
 #include "audio_tracks.h"
 #include "board.h"
 #include <cstring>
@@ -140,6 +141,14 @@ void RegisterAudio::play(uint16_t number) {
     playSequence(&number, 1);
 }
 
+void RegisterAudio::playCustom(uint32_t sound) {
+    if (!commands || !sound) return;
+    Command command = {};
+    command.count = 1;
+    command.sound = sound;
+    xQueueOverwrite(commands, &command);
+}
+
 bool RegisterAudio::playSequence(const uint16_t *numbers, size_t count) {
     if (!commands || !count || count > MaxSequence) return false;
     Command command = {};
@@ -206,12 +215,39 @@ bool RegisterAudio::writeSamples(const uint8_t *samples, size_t count) {
 
 void RegisterAudio::playCommand(const Command &command) {
     File archive;
-    if (sdReady) {
+    SdTrack custom = {};
+    static uint8_t data[SdReadSize];
+    int32_t customGain = 256;
+    if (command.sound) {
+        char path[32];
+        catalogSoundPath(command.sound, path);
+        archive = SD.open(path, FILE_READ);
+        if (!archive || !archive.size() || archive.size() > CatalogSoundLimit) {
+            Serial.println("Audio microSD: pista de producto no disponible");
+            return;
+        }
+        custom.samples = archive.size();
+
+        // Normalize catalog clips, including ones already saved on the card.
+        int peak = 0;
+        uint32_t remaining = custom.samples;
+        while (remaining && !interrupted()) {
+            const size_t count = min(remaining, static_cast<uint32_t>(sizeof(data)));
+            if (archive.read(data, count) != count) return;
+            for (size_t i = 0; i < count; ++i) {
+                peak = max(peak, abs(static_cast<int>(data[i]) - 128));
+            }
+            remaining -= count;
+        }
+        if (interrupted()) return;
+        if (peak >= 4) customGain = constrain(112 * 256 / peak, 256, 4 * 256);
+        Serial.printf("Audio catalogo: pico=%d ganancia=%ld/256\n", peak, static_cast<long>(customGain));
+    } else if (sdReady) {
         archive = SD.open(ArchivePath, FILE_READ);
         if (!archive) sdReady = false;
     }
-    bool useSD = sdReady;
-    uint32_t rate = useSD ? SdSampleRate : AudioSampleRate;
+    bool useSD = command.sound || sdReady;
+    uint32_t rate = command.sound ? CatalogSoundRate : useSD ? SdSampleRate : AudioSampleRate;
     if (!configureDac(rate) || dac_continuous_enable(channel) != ESP_OK) return;
     uint8_t pcm[SamplesPerBuffer];
     memset(pcm, 128, sizeof(pcm));
@@ -230,11 +266,11 @@ void RegisterAudio::playCommand(const Command &command) {
     };
     for (size_t i = 0; ok && i < command.count; ++i) {
         if (useSD) {
-            const SdTrack *track = findSdTrack(command.tracks[i]);
+            const SdTrack *track = command.sound ? &custom : findSdTrack(command.tracks[i]);
             ok = track && archive.seek(track->offset);
             if (ok) {
-                Serial.printf("Audio PCM32 pista=%u\n", track->number);
-                static uint8_t data[SdReadSize];
+                if (command.sound) Serial.println("Audio PCM32: producto personalizado");
+                else Serial.printf("Audio PCM32 pista=%u\n", track->number);
                 uint32_t remaining = track->samples;
                 uint32_t position = 0;
                 uint32_t slowestRead = 0;
@@ -249,7 +285,7 @@ void RegisterAudio::playCommand(const Command &command) {
                     slowestRead = max(slowestRead, micros() - readStarted);
                     remaining -= count;
                     for (size_t n = 0; n < count && ok; ++n, ++position) {
-                        int32_t sample = (static_cast<int>(data[n]) - 128) * 256;
+                        int32_t sample = (static_cast<int>(data[n]) - 128) * customGain;
                         uint32_t fade = min(fadeSamples, min(position, track->samples - 1 - position));
                         appendSample(sample * static_cast<int32_t>(fade) / static_cast<int32_t>(fadeSamples));
                     }
@@ -261,7 +297,7 @@ void RegisterAudio::playCommand(const Command &command) {
             }
             if (!ok && !interrupted()) {
                 Serial.println("Audio microSD: error de lectura, usando memoria interna");
-                sdReady = false;
+                if (!command.sound) sdReady = false;
             }
             continue;
         }
@@ -290,7 +326,7 @@ void RegisterAudio::playCommand(const Command &command) {
     }
     digitalWrite(Board::AudioEnable, HIGH);
     dac_continuous_disable(channel);
-    if (useSD && !sdReady && !interrupted()) {
+    if (!command.sound && useSD && !sdReady && !interrupted()) {
         archive.close();
         playCommand(command);
     }

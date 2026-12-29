@@ -1,7 +1,7 @@
-﻿param([string[]]$Only = @(), [ValidateSet("es","en")][string]$Language = "es", [switch]$OnlyCheckout)
+﻿param([string[]]$Only = @(), [ValidateSet("es","en")][string]$Language = "es", [switch]$OnlyCheckout, [string]$Name = "", [string]$PythonPath = "")
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$python = Join-Path $root '.venv\Scripts\python.exe'
+$python = if ($PythonPath) { $PythonPath } else { Join-Path $root '.venv\Scripts\python.exe' }
 $ffmpeg = & $python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())'
 $folder = Join-Path $PSScriptRoot 'MP3'
 New-Item -ItemType Directory -Force $folder | Out-Null
@@ -36,6 +36,13 @@ if ($Language -eq "en") {
       '0040' = "Find the food. Which button shall we press?"; '0041' = 'Tap the number you see.'
       '0042' = 'Pay with coins. How much does it cost?'
       '0043' = 'Well done!'; '0044' = 'Try again.'; '0045' = 'You did it!'
+    }
+}
+if ($Name) {
+    if ($Language -eq "en") {
+        $tracks['0001'] = "Hello, $Name! Welcome to the supermarket. What shall we buy today?"
+    } else {
+        $tracks['0001'] = "¡Hola, $Name! Bienvenida al supermercado. ¿Qué vamos a comprar hoy?"
     }
 }
 $checkout = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'cobro.json') -Raw -Encoding UTF8 | ConvertFrom-Json).$Language
