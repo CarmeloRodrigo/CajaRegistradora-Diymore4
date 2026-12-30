@@ -27,6 +27,37 @@ Caja registradora de juguete para Diymore E32R40T de 4 pulgadas. Las referencias
 
 En el altavoz, comprueba la variante de 4 Ω y 3 W y el conector antes de comprar. Para las teclas, comprueba que los pulsadores sean momentáneos normalmente abiertos.
 
+## Esquema de conexión del teclado
+
+### Placa y expansor
+
+| P4 de la Diymore | MCP23017 CJMCU-2317 |
+|---|---|
+| 1 · 3,3 V | VCC |
+| 2 · SDA / GPIO32 | SDA |
+| 3 · SCL / GPIO25 | SCL |
+| 4 · GND | GND |
+
+Comprueba la numeración y orientación del conector de tu placa antes de enchufarlo. RESET debe estar a 3,3 V si el módulo no lo conecta internamente. INT puede quedar libre. Comprueba las resistencias de dirección A0–A2 del módulo.
+
+### Pulsador, diodo y resistencia
+
+![Conexión de una tecla con resistencia de 10 kΩ y diodo 1N4148](referencias/Teclado-conexion.svg)
+
+Conecta cada columna a 3,3 V mediante una resistencia de 10 kΩ. Cada pulsador une su columna con su fila a través de un diodo 1N4148. La banda del diodo queda hacia la fila. Repite el conjunto pulsador y diodo en cada posición ocupada.
+
+### Matriz del teclado
+
+| Fila | C1 · GPA4 | C2 · GPA5 | C3 · GPA6 | C4 · GPA7 |
+|---|---|---|---|---|
+| F1 · GPA0 | Cereales | 3 | 2 | 1 |
+| F2 · GPA1 | Fruta | 6 | 5 | 4 |
+| F3 · GPA2 | Panadería | 9 | 8 | 7 |
+| F4 · GPA3 | Leche | TOTAL | Libre | 0 |
+
+Las columnas siguen el orden del cableado de este proyecto. El programa activa una fila cada vez y lee las cuatro columnas. Usa el puerto A del MCP23017.
+
+Para comprobar el montaje, abre el monitor serie a 115200 baudios y pulsa cada tecla. Por ejemplo, la tecla 1 debe mostrar `TeclaFisica F1 C4 = 1`.
 ## Alimentación portátil opcional
 
 | Cantidad | Componente | Referencia y características |

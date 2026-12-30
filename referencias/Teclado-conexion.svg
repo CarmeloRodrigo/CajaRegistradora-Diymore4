@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330" role="img" aria-labelledby="title desc">
+  <title id="title">Conexión de una tecla de la matriz</title>
+  <desc id="desc">Cada columna tiene una resistencia de 10 kiloohmios a 3,3 voltios. Cada tecla conecta la columna a la fila mediante un pulsador y un diodo 1N4148, con el cátodo hacia la fila.</desc>
+  <rect width="760" height="330" rx="14" fill="#ffffff"/>
+  <g font-family="Arial, sans-serif" fill="#172b3a">
+    <text x="24" y="34" font-size="21" font-weight="bold">Una tecla de la matriz</text>
+    <text x="24" y="57" font-size="14">Repetir el pulsador y el diodo en cada posición ocupada.</text>
+    <text x="104" y="94" font-size="16" font-weight="bold" text-anchor="middle">3,3 V</text>
+    <text x="24" y="221" font-size="15" font-weight="bold">Columna</text>
+    <text x="24" y="241" font-size="13">GPA4–GPA7</text>
+    <text x="667" y="221" font-size="15" font-weight="bold">Fila</text>
+    <text x="667" y="241" font-size="13">GPA0–GPA3</text>
+    <text x="127" y="130" font-size="15">10 kΩ</text>
+    <text x="285" y="165" font-size="15" text-anchor="middle">Pulsador NA</text>
+    <text x="470" y="165" font-size="15" text-anchor="middle">1N4148</text>
+    <text x="440" y="241" font-size="13" text-anchor="middle">Ánodo</text>
+    <text x="520" y="241" font-size="13" text-anchor="middle">Cátodo</text>
+    <text x="520" y="260" font-size="13" text-anchor="middle">Banda</text>
+    <text x="24" y="304" font-size="14">Una sola resistencia por columna. La banda del diodo mira hacia la fila.</text>
+  </g>
+  <g stroke="#245b78" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M104 101 V110 M104 143 V205 H210 M210 205 H250 M320 205 H440 M500 205 H658"/>
+    <rect x="95" y="110" width="18" height="33" fill="#fff5da"/>
+    <path d="M250 205 L311 183 M440 188 L440 222 L490 205 Z" fill="#fff5da"/>
+    <path d="M490 187 V223 M500 205 H490 M520 228 V220" />
+  </g>
+  <g fill="#245b78">
+    <circle cx="104" cy="205" r="5"/>
+    <circle cx="250" cy="205" r="4"/>
+    <circle cx="320" cy="205" r="4"/>
+  </g>
+</svg>
