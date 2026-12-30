@@ -24,8 +24,10 @@ Caja registradora de juguete para Diymore E32R40T de 4 pulgadas. Las referencias
 | Altavoz | [Amazon ES · B0GVJL8PCC](https://www.amazon.es/dp/B0GVJL8PCC) |
 | Expansor I2C Gerui MCP23017 | [Amazon ES · B0F43T79F6](https://www.amazon.es/dp/B0F43T79F6) |
 | Teclas del teclado | [Amazon ES · B0H6Q6D7XD](https://www.amazon.es/dp/B0H6Q6D7XD) |
+| Diodos 1N4148 | [Amazon ES · B0CKRMK45V](https://www.amazon.es/dp/B0CKRMK45V) |
+| Resistencias de 10 kΩ | [Amazon ES · B0CL9KXXZB](https://www.amazon.es/dp/B0CL9KXXZB) |
 
-En el altavoz, comprueba la variante de 4 Ω y 3 W y el conector antes de comprar. Para las teclas, comprueba que los pulsadores sean momentáneos normalmente abiertos.
+En el altavoz, comprueba la variante de 4 Ω y 3 W y el conector antes de comprar. Para las teclas, comprueba que los pulsadores sean momentáneos normalmente abiertos. Comprueba también la referencia 1N4148 y el valor de 10 kΩ de las resistencias.
 
 ## Esquema de conexión del teclado
 
