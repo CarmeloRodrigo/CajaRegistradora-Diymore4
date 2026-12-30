@@ -2,6 +2,8 @@
 
 Versión independiente para **E32R40T / ESP32-32E de 4 pulgadas**, con LCD ST7796S, táctil resistivo XPT2046 y amplificador de audio integrado. Utiliza Arduino C++ y PlatformIO en VS Code.
 
+Consulta la [lista de materiales y referencias](MATERIALES.md) para montar la caja.
+
 ## Funciones
 
 - Caja registradora con precios enteros de hasta cinco cifras, productos animados y total de seis cifras.
