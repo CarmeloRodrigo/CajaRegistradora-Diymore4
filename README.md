@@ -103,3 +103,7 @@ Los MP3 originales están en `audio/MP3`. Las voces ES y EN se generan con `audi
 - [Especificación E32R40T](https://www.lcdwiki.com/4.0inch_ESP32-32E_Display)
 - [Esquema eléctrico oficial](https://www.lcdwiki.com/res/E32R40T/4.0inch_ESP32-32E_E32R40T_E32N40T_Schematic.pdf)
 - [TCA9554](https://www.ti.com/product/TCA9554), [PCA9554](https://www.nxp.com/products/interfaces/ic-spi-i3c-interface-devices/general-purpose-i-o-gpio/8-bit-ic-bus-and-smbus-i-o-port-with-interrupt%3APCA9554_PCA9554A), [PCF8574](https://www.nxp.com/products/PCF8574_74A), [MCP23008](https://www.microchip.com/en-us/product/mcp23008)
+
+## Caja para impresión 3D
+
+[Descargar el conjunto STL de la caja para la pantalla de 4 pulgadas](modelos-3d/Conjunto_caja_4pulgadas.stl).
