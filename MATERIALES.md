@@ -17,6 +17,16 @@ Caja registradora de juguete para Diymore E32R40T de 4 pulgadas. Las referencias
 | 1 | Cable USB-C | Cable de datos para programar la placa y alimentar por USB |
 | Según montaje | Cableado y aislamiento | Cable flexible, soldadura, tubo termorretráctil y placa perforada si se necesita |
 
+## Enlaces de compra facilitados
+
+| Componente | Enlace |
+|---|---|
+| Altavoz | [Amazon ES · B0GVJL8PCC](https://www.amazon.es/dp/B0GVJL8PCC) |
+| Expansor I2C Gerui MCP23017 | [Amazon ES · B0F43T79F6](https://www.amazon.es/dp/B0F43T79F6) |
+| Teclas del teclado | [Amazon ES · B0H6Q6D7XD](https://www.amazon.es/dp/B0H6Q6D7XD) |
+
+En el altavoz, comprueba la variante de 4 Ω y 3 W y el conector antes de comprar. Para las teclas, comprueba que los pulsadores sean momentáneos normalmente abiertos.
+
 ## Alimentación portátil opcional
 
 | Cantidad | Componente | Referencia y características |
