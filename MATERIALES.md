@@ -26,8 +26,9 @@ Caja registradora de juguete para Diymore E32R40T de 4 pulgadas. Las referencias
 | Teclas del teclado | [Amazon ES · B0H6Q6D7XD](https://www.amazon.es/dp/B0H6Q6D7XD) |
 | Diodos 1N4148 | [Amazon ES · B0CKRMK45V](https://www.amazon.es/dp/B0CKRMK45V) |
 | Resistencias de 10 kΩ | [Amazon ES · B0CL9KXXZB](https://www.amazon.es/dp/B0CL9KXXZB) |
+| Baterías | [Amazon ES · B0F99KLK2Y](https://www.amazon.es/dp/B0F99KLK2Y) |
 
-En el altavoz, comprueba la variante de 4 Ω y 3 W y el conector antes de comprar. Para las teclas, comprueba que los pulsadores sean momentáneos normalmente abiertos. Comprueba también la referencia 1N4148 y el valor de 10 kΩ de las resistencias.
+En el altavoz, comprueba la variante de 4 Ω y 3 W y el conector antes de comprar. Para las teclas, comprueba que los pulsadores sean momentáneos normalmente abiertos. Comprueba también la referencia 1N4148 y el valor de 10 kΩ de las resistencias. Para las baterías, verifica tensión, dimensiones y polaridad del conector.
 
 ## Esquema de conexión del teclado
 
