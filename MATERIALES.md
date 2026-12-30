@@ -45,7 +45,7 @@ Comprueba la numeración y orientación del conector de tu placa antes de enchuf
 
 ### Pulsador, diodo y resistencia
 
-![Conexión de una tecla con resistencia de 10 kΩ y diodo 1N4148](referencias/Teclado-conexion.svg)
+![Esquema completo de las 15 teclas con el MCP23017](referencias/Teclado-conexion.svg)
 
 Conecta cada columna a 3,3 V mediante una resistencia de 10 kΩ. Cada pulsador une su columna con su fila a través de un diodo 1N4148. La banda del diodo queda hacia la fila. Repite el conjunto pulsador y diodo en cada posición ocupada.
 
