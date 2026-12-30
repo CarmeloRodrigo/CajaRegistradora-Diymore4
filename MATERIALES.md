@@ -1,5 +1,7 @@
 # Lista de materiales
 
+Español · [English](MATERIALS.en.md)
+
 Caja registradora de juguete para Diymore E32R40T de 4 pulgadas. Las referencias identifican componentes compatibles con el montaje documentado en el README.
 
 ## Material principal
@@ -61,6 +63,7 @@ Conecta cada columna a 3,3 V mediante una resistencia de 10 kΩ. Cada pulsador u
 Las columnas siguen el orden del cableado de este proyecto. El programa activa una fila cada vez y lee las cuatro columnas. Usa el puerto A del MCP23017.
 
 Para comprobar el montaje, abre el monitor serie a 115200 baudios y pulsa cada tecla. Por ejemplo, la tecla 1 debe mostrar `TeclaFisica F1 C4 = 1`.
+
 ## Alimentación portátil opcional
 
 | Cantidad | Componente | Referencia y características |
