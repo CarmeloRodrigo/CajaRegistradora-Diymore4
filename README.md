@@ -107,3 +107,5 @@ Los MP3 originales están en `audio/MP3`. Las voces ES y EN se generan con `audi
 ## Caja para impresión 3D
 
 [Descargar el conjunto STL de la caja para la pantalla de 4 pulgadas](modelos-3d/Conjunto_caja_4pulgadas.stl).
+
+[Ver el PDF del despiece de la caja de la pantalla](modelos-3d/cajaregistradora.pdf).
