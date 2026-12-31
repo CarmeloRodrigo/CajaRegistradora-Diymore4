@@ -6,6 +6,12 @@ Versión independiente para **E32R40T / ESP32-32E de 4 pulgadas**, con LCD ST779
 
 Consulta la [lista de materiales y referencias](MATERIALES.md) para montar la caja.
 
+## Créditos y contribuciones
+
+El diseño original de la caja registradora es obra de [Mike.stl en MakerWorld](https://makerworld.com/es/@mike.stl).
+
+La electrónica, el rediseño de parte de la caja para incorporar la pantalla de 4 pulgadas y la programación del sistema son aportaciones de Carmelo Rodrigo a esta adaptación.
+
 ## Funciones
 
 - Caja registradora con precios enteros de hasta cinco cifras, productos animados y total de seis cifras.

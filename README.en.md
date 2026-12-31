@@ -6,6 +6,12 @@ Standalone version for the **E32R40T / ESP32-32E 4-inch board**, with an ST7796S
 
 See the [materials and references](MATERIALS.en.md) to assemble the till.
 
+## Credits and contributions
+
+The original toy cash register design is by [Mike.stl on MakerWorld](https://makerworld.com/es/@mike.stl).
+
+The electronics, redesign of part of the enclosure to fit the 4-inch screen, and system programming are Carmelo Rodrigo's contributions to this adaptation.
+
 ## Features
 
 - Toy cash register with integer prices up to five digits, animated products and a six-digit total.
